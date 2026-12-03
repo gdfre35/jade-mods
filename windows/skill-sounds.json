@@ -1,0 +1,78 @@
+{
+  "volume": 0.7,
+  "cooldown_ms": 150,
+  "global_cooldown_ms": 60,
+  "max_parallel": 4,
+  "sounds": {
+    "warden.steel_razor": {
+      "file": "sons/1.mp3",
+      "volume": 0.1,
+      "cooldown_ms": 250
+    },
+    "warden.steel_chains": {
+      "file": "sons/2.mp3",
+      "volume": 0.2,
+      "cooldown_ms": 150
+    },
+    "warden.whirlwind": {
+      "file": "sons/5.mp3",
+      "volume": 0.25,
+      "cooldown_ms": 300
+    },
+    "warden.fissure": {
+      "file": "sons/fissure.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    },
+    "warden.impale": {
+      "file": "sons/impale.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    },
+    "warden.blade_dance": {
+      "file": "sons/blade_dance.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    },
+    "warden.iron_way": {
+      "file": "sons/blade_dance.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    },
+    "warden.unyielding": {
+      "file": "sons/unyielding.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    },
+    "warden.for_glory": {
+      "file": "sons/unyielding.wav",
+      "volume": 1,
+      "cooldown_ms": 20000
+    },
+    "warden.broken_ranks": {
+      "file": "sons/broken_ranks.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    },
+    "auto_attack": {
+      "file": "sons/auto_attack.wav",
+      "volume": 0.7,
+      "cooldown_ms": 200
+    },
+    "player_death": {
+      "file": "sons/player_death.wav",
+      "volume": 0.85,
+      "cooldown_ms": 1000
+    },
+    "mob_death": {
+      "file": "sons/mob_death.wav",
+      "volume": 0.7,
+      "cooldown_ms": 250
+    },
+    "*": {
+      "file": "sons/beep.wav",
+      "volume": 0.7,
+      "cooldown_ms": 150
+    }
+  }
+}

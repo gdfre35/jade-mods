@@ -1,0 +1,15 @@
+{
+  "poll_ms": 25,
+  "debounce_ms": 120,
+  "slot_cooldown_ms": 200,
+  "mouse_rate_divisor": 1,
+  "start_delay": 15,
+  "enable_mouse_rate": true,
+  "require_rising": true,
+  "enable_auto_attack": true,
+  "enable_deaths": true,
+  "auto_attack_cooldown_ms": 250,
+  "death_cooldown_ms": 1000,
+  "mob_scan_ms": 300,
+  "debug": true
+}
