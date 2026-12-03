@@ -1,4 +1,4 @@
-Camera em 1a pessoa + mouse look - Project Jade v0.48 (Linux/Wine)
+Camera em 3a pessoa + mouse look - Project Jade v0.48 (Linux/Wine)
 ===================================================================
 
 Seta para o mob mais proximo (ferramenta separada)
