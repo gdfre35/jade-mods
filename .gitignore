@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+.build-venv/
+
+# Build artifacts
+build/
+build-win/
+dist/
+dist-win/
+*.pkg
+*.pyz
+*.spec.bak
+
+# Binaries
+*.exe
+*.dll
+*.so
+*.dylib
+*.zip
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs/temp
+*.log
+*.tmp
+*.bak

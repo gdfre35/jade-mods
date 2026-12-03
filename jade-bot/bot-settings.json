@@ -1,0 +1,22 @@
+{
+  "hotkey": "F9",
+  "state_path": "",
+  "e_interval_s": 0.5,
+  "q_hp_percent": 70,
+  "q_cooldown_s": 3.0,
+  "approach_range": 3.2,
+  "calibrate_seconds": 1.2,
+  "reclick": true,
+  "sweep": true,
+  "farm_radius": 50,
+  "collect": true,
+  "collect_items": "Remnant, Skeleton Remnant, Infested Bear Remnant, Infested Black Wolf Remnant, Bat Remnant, Exalted Helmet, Exalted Platelegs, Exalted Boots, Exalted Gloves, Exalted Sword, Exalted Shield, Aegis Helmet, Aegis Sword",
+  "attack_button": "left",
+  "return_on_death": true,
+  "return_timeout_s": 30,
+  "auto_focus": false,
+  "unstuck": true,
+  "unstuck_seconds": 3.0,
+  "game_exe": "",
+  "launch": "attach"
+}
