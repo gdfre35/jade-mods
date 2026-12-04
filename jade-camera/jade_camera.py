@@ -1011,34 +1011,49 @@ def install_bepinex_plugin():
         return False
     plugin_dir = os.path.join(be, "plugins")
     os.makedirs(plugin_dir, exist_ok=True)
-    # se ja existe DLL compilada no pacote, copia
     here = os.path.dirname(os.path.abspath(__file__))
+    ok_any = False
+    # camera orbit
     local_dll = os.path.join(here, "plugin", "JadeCameraOrbit.dll")
     if os.path.isfile(local_dll):
         shutil.copy2(local_dll, os.path.join(plugin_dir, "JadeCameraOrbit.dll"))
         log("Plugin copiado: %s" % local_dll)
-        return True
-    # tenta build com dotnet se interop existir
-    interop = os.path.join(be, "interop")
-    dotnet = shutil.which("dotnet")
-    if not dotnet or not os.path.isdir(interop) or not os.listdir(interop):
-        log("Plugin nao instalado (sem DLL pronta e sem dotnet/interop). Rode o jogo 1x com BepInEx para gerar interop e depois 'jade_camera.py install-plugin'.")
-        return False
-    proj = os.path.join(here, "plugin", "JadeCameraOrbit.csproj")
-    if not os.path.isfile(proj):
-        log("Fonte do plugin nao encontrada.")
-        return False
-    env = os.environ.copy()
-    env["JADE_GAME_DIR"] = find_game_dir()
-    r = subprocess.run([dotnet, "build", "-c", "Release", proj], env=env)
-    if r.returncode != 0:
-        return False
-    built = os.path.join(here, "plugin", "bin", "Release", "net6.0", "JadeCameraOrbit.dll")
-    if os.path.isfile(built):
-        shutil.copy2(built, os.path.join(plugin_dir, "JadeCameraOrbit.dll"))
-        log("Plugin compilado e instalado.")
-        return True
-    return False
+        ok_any = True
+    else:
+        interop = os.path.join(be, "interop")
+        dotnet = shutil.which("dotnet")
+        proj = os.path.join(here, "plugin", "JadeCameraOrbit.csproj")
+        if dotnet and os.path.isdir(interop) and os.listdir(interop) and os.path.isfile(proj):
+            env = os.environ.copy(); env["JADE_GAME_DIR"] = find_game_dir()
+            r = subprocess.run([dotnet, "build", "-c", "Release", proj], env=env)
+            if r.returncode == 0:
+                built = os.path.join(here, "plugin", "bin", "Release", "net6.0", "JadeCameraOrbit.dll")
+                if os.path.isfile(built):
+                    shutil.copy2(built, os.path.join(plugin_dir, "JadeCameraOrbit.dll"))
+                    log("Plugin camera compilado e instalado.")
+                    ok_any = True
+        else:
+            log("Plugin camera nao instalado (sem DLL pronta e sem dotnet/interop).")
+    # sky plugin (incluido no projeto)
+    sky_local = os.path.join(here, "sky-plugin", "JadeSky.dll")
+    if os.path.isfile(sky_local):
+        shutil.copy2(sky_local, os.path.join(plugin_dir, "JadeSky.dll"))
+        log("Plugin sky copiado: %s" % sky_local)
+        ok_any = True
+    else:
+        interop = os.path.join(be, "interop")
+        dotnet = shutil.which("dotnet")
+        proj = os.path.join(here, "sky-plugin", "JadeSky.csproj")
+        if dotnet and os.path.isdir(interop) and os.listdir(interop) and os.path.isfile(proj):
+            env = os.environ.copy(); env["JADE_GAME_DIR"] = find_game_dir()
+            r = subprocess.run([dotnet, "build", "-c", "Release", proj, "-o", os.path.join(here, "sky-plugin", "bin")], env=env)
+            if r.returncode == 0:
+                built = os.path.join(here, "sky-plugin", "bin", "JadeSky.dll")
+                if os.path.isfile(built):
+                    shutil.copy2(built, os.path.join(plugin_dir, "JadeSky.dll"))
+                    log("Plugin sky compilado e instalado.")
+                    ok_any = True
+    return ok_any
 
 
 def cmd_run():

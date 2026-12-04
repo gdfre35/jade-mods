@@ -31,6 +31,19 @@ python jade_camera.py install-plugin  # instala plugin BepInEx
 - Windows: Python instalado
 - Para órbita 3ª pessoa: BepInEx IL2CPP instalado no jogo (o plugin fica em `plugin/`)
 
+## Sky (incluído)
+
+O plugin de céu fica em `sky-plugin/` (independente, DLL própria: `JadeSky`).
+Ele usa o `Skybox/Procedural` do jogo com ajuste de exposição/ambiente para céu azul.
+
+Build:
+
+```bash
+dotnet build -c Release -p:JadeGameDir="C:\caminho\do\jogo" sky-plugin/JadeSky.csproj
+```
+
+Copie `bin/Release/net6.0/JadeSky.dll` para `BepInEx/plugins/`.
+
 ## Notas
 
 - Segure o botão do meio do mouse e mova o mouse para girar.
