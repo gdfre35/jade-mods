@@ -23,13 +23,49 @@ from Xlib.ext import xinput
 ROOT = os.path.join(os.path.expanduser("~"), ".jade-camera")
 PID_FILE = os.path.join(ROOT, "mouse_look.pid")
 LOG_FILE = os.path.join(ROOT, "mouse_look.log")
-YAW_PATH = ("/home/pc/.wine/drive_c/Project Jade/Game/"
-            "game-4a8d6ff3e49f4383a32087abfbf418a8/v0.48/jade_mouse_yaw.bin")
 
-SENSITIVITY = 0.05   # graus por contagem bruta do mouse
+SENSITIVITY = 0.12   # graus por contagem bruta do mouse
 BASE_YAW = 0.0       # mesmo YAW_DEG de jade_camera.py
 WRITE_INTERVAL = 1.0 / 30.0
 XI_RAWMOTION = 17
+XI_RAWBUTTONPRESS = 15
+XI_RAWBUTTONRELEASE = 16
+
+def _yaw_path():
+    env = os.environ.get("JADE_MOUSE_YAW")
+    if env:
+        return env
+    # tenta achar o yaw ao lado do jogo (v0.51+), senão usa o mais recente
+    home = os.path.expanduser("~")
+    roots = [os.path.join(home, ".wine", "drive_c", "Project Jade", "Game")]
+    candidates = []
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for cur, _dirs, files in os.walk(root):
+            if "jade_mouse_yaw.bin" in files:
+                candidates.append(os.path.join(cur, "jade_mouse_yaw.bin"))
+    if candidates:
+        candidates.sort(key=lambda p: os.path.getmtime(p))
+        return candidates[-1]
+    # fallback: ao lado do exe mais novo
+    found = []
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for cur, _dirs, files in os.walk(root):
+            if "Project Jade MMO.exe" in files:
+                found.append(os.path.join(cur, "jade_mouse_yaw.bin"))
+    if found:
+        found.sort()
+        return found[-1]
+    return os.path.join(home, ".wine/drive_c/Project Jade/Game/jade_mouse_yaw.bin")
+
+YAW_PATH = _yaw_path()
+
+def require_middle_button():
+    e = os.environ.get("JADE_MOUSE_REQUIRE_MIDDLE", "1").strip().lower()
+    return e not in ("0", "false", "no")
 
 
 def log(msg):
@@ -122,21 +158,32 @@ def run():
     dpy = display.Display()
     dpy.xinput_query_version()
     root = dpy.screen().root
-    root.xinput_select_events([(xinput.AllDevices, xinput.RawMotionMask)])
+    mask = xinput.RawMotionMask
+    # botão do meio (scroll) para girar câmera ao redor do player
+    for name in ("RawButtonPressMask", "RawButtonReleaseMask"):
+        mask |= getattr(xinput, name, 0)
+    root.xinput_select_events([(xinput.AllDevices, mask)])
     dpy.sync()
 
+    need_middle = require_middle_button()
+    middle_held = False
     yaw = read_yaw()
     last_write = 0.0
     last_focus_check = 0.0
     focused = False
-    log("iniciado: sens=%.3f yaw=%.2f" % (SENSITIVITY, yaw))
+    log("iniciado: sens=%.3f yaw=%.2f middle_hold=%s yaw_path=%s" % (SENSITIVITY, yaw, need_middle, YAW_PATH))
     write_values(yaw)
 
     while True:
         now = time.monotonic()
         if now - last_focus_check >= 0.25:
-            focused = game_focused(dpy)
+            new_focused = game_focused(dpy)
+            if new_focused != focused:
+                log("focus=%s" % new_focused)
+            focused = new_focused
             last_focus_check = now
+            if not focused:
+                middle_held = False
 
         ready, _, _ = select.select([dpy.fileno()], [], [], 0.02)
         if not ready:
@@ -147,10 +194,25 @@ def run():
             if etype != 35:
                 continue
             evtype = getattr(event, "evtype", 0)
+
+            if evtype in (XI_RAWBUTTONPRESS, XI_RAWBUTTONRELEASE):
+                # RawEvent: <HIIHHII ...> => detail é o 3º campo (uint32)
+                detail = None
+                try:
+                    detail = struct.unpack_from("<HIIHHII", event.data, 0)[2]
+                except Exception:
+                    detail = getattr(event, "detail", None)
+                if detail == 2:
+                    middle_held = bool(focused) if evtype == XI_RAWBUTTONPRESS else False
+                    log("middle_button=%s held=%s focused=%s" % ("down" if evtype == XI_RAWBUTTONPRESS else "up", middle_held, focused))
+                continue
+
             if not focused:
                 continue
 
             if evtype == XI_RAWMOTION:
+                if need_middle and not middle_held:
+                    continue
                 dx, _dy = parse_raw(event.data)
                 if not dx:
                     continue
@@ -158,7 +220,7 @@ def run():
                 if now - last_write >= WRITE_INTERVAL:
                     write_values(yaw)
                     last_write = now
-                    log("dx=%.1f yaw=%.2f" % (dx, yaw))
+                    log("dx=%.1f yaw=%.2f middle=%s" % (dx, yaw, middle_held))
 
 
 def pid():

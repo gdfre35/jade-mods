@@ -34,8 +34,8 @@ import time
 FOV = 75.0
 NEAR = 0.05
 FAR = 1000.0
-HEAD_Y = 1.55          # altura da cabeca, com pivô nos pes do player
-EYE_Z = -4.70          # recuo do olho em relacao ao pivô
+HEAD_Y = 2.0           # altura da camera (afastada para tras/mais alta)
+EYE_Z = -8.0           # recuo da camera em relacao ao pivo (mais para tras)
 PITCH_DEG = 20.0       # inclinacao vertical (positivo = olhar para baixo)
 YAW_DEG = 0.0          # giro horizontal base (mouse soma por cima)
 YAW_FILE_NAME = "jade_mouse_yaw.bin"   # s,c escritos pelo mouse_look.py

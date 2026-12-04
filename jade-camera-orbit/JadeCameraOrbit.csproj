@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>JadeCameraOrbit</AssemblyName>
+    <Description>Jade camera orbit (middle mouse)</Description>
+    <Version>1.0.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <RestoreAdditionalProjectSources>
+      https://api.nuget.org/v3/index.json;
+      https://nuget.bepinex.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/core/BepInEx.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/core/BepInEx.Unity.IL2CPP.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/core/Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Common">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/core/Il2CppInterop.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/interop/Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/interop/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/interop/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/interop/UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/interop/UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>/home/pc/.wine/drive_c/Project Jade/Game/game-065b32f80e924925a27b0933db75252f/v0.51/BepInEx/interop/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
