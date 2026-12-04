@@ -25,40 +25,29 @@ public class Plugin : BasePlugin
 
 public class SkyBehaviour : MonoBehaviour
 {
-    private bool applied = false;
-    private float nextTry = 0f;
+    private float nextLog = 0f;
+    private Material skyMat;
 
-    private void Update()
+    private void LateUpdate()
     {
-        if (applied || Time.time < nextTry) return;
-        nextTry = Time.time + 3f;
         try
         {
-            var cam = Camera.main;
-            if (cam == null) return;
-            cam.clearFlags = CameraClearFlags.Skybox;
-            if (RenderSettings.skybox == null)
+            // força céu azul (independente da câmera)
+            var cams = Camera.allCameras;
+            foreach (var cam in cams)
             {
-                Shader shader = Shader.Find("Skybox/Procedural");
-                if (shader == null) shader = Shader.Find("Skybox/6 Sided");
-                if (shader == null) shader = Shader.Find("Skybox/Cubemap");
-                if (shader != null)
-                {
-                    RenderSettings.skybox = new Material(shader);
-                    Plugin.LogSrc.LogInfo("Skybox aplicado: " + shader.name);
-                }
-                else
-                {
-                    cam.clearFlags = CameraClearFlags.SolidColor;
-                    cam.backgroundColor = new Color(0.45f, 0.7f, 1.0f, 1f);
-                    Plugin.LogSrc.LogInfo("Sem shader de skybox, usando cor sólida.");
-                }
+                if (cam == null) continue;
+                // não mexe em cameras de overlay/UI
+                if (cam.name == "Ungraded Player Names") continue;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.53f, 0.75f, 0.95f, 1f);
             }
-            else
+
+            if (Time.time > nextLog)
             {
-                Plugin.LogSrc.LogInfo("Skybox já existe.");
+                nextLog = Time.time + 10f;
+                Plugin.LogSrc.LogInfo("Sky ativo (azul). cams=" + (cams == null ? 0 : cams.Length));
             }
-            applied = true;
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Sky erro: " + e.Message); }
     }
