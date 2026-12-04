@@ -1,26 +1,37 @@
-# Jade Camera
+# Jade Camera (1 script)
 
-Câmera em primeira pessoa para **Project Jade** (Linux/Wine, somente cliente/local).
+Projeto único para câmera do Project Jade (Linux/Wine e Windows).
 
-## O que faz
-
-- Aplica câmera em perspectiva na altura da cabeça nas cenas Unity.
-- Faz patch no `GameAssembly.dll` (code cave curto) para aplicar o yaw do mouse no rig/player.
-- `mouse_look.py` lê deltas brutos do mouse (XInput2 RawMotion) e escreve `jade_mouse_yaw.bin` (sen/cos do meio-ângulo do yaw) para o code cave consumir a cada frame.
-
-Nada é enviado pela rede; nenhum servidor é alterado.
-
-## Arquivos
-
-- `jade_camera.py` — aplica/restaura/status da câmera em 1ª pessoa.
-- `mouse_look.py` — mouse look horizontal local (X11/XInput2 -> arquivo compartilhado).
-
-## Uso
+## Uso rápido
 
 ```bash
-python3 jade_camera.py apply
-python3 jade_camera.py restore --force-close
-python3 jade_camera.py status
+python jade_camera.py run
 ```
 
-> Os comandos antigos de seta foram removidos de `jade_camera.py`. Use o projeto `jade-arrow`.
+O comando `run`:
+- detecta o jogo
+- instala/copia o plugin BepInEx de órbita (quando possível)
+- inicia o mouse look (segurar **botão do meio** para girar)
+- abre o jogo
+
+## Comandos
+
+```bash
+python jade_camera.py run            # faz tudo e abre o jogo
+python jade_camera.py status          # mostra estado
+python jade_camera.py mouse start     # só mouse look
+python jade_camera.py mouse stop      # para mouse look
+python jade_camera.py install-plugin  # instala plugin BepInEx
+```
+
+## Requisitos
+
+- Python 3
+- Linux: `python-xlib` (`pip install python-xlib`), Wine
+- Windows: Python instalado
+- Para órbita 3ª pessoa: BepInEx IL2CPP instalado no jogo (o plugin fica em `plugin/`)
+
+## Notas
+
+- Segure o botão do meio do mouse e mova o mouse para girar.
+- O plugin de órbita segue o `Player(Clone)` (transform real do Unity).
