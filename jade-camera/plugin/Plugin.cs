@@ -129,46 +129,10 @@ public class OrbitBehaviour : MonoBehaviour
         catch (Exception e) { Plugin.LogSrc.LogError("DumpCameras: " + e); }
     }
 
-    private bool skyApplied = false;
-    private float nextSkyTry = 0f;
-
-    private void TryApplySky()
-    {
-        try
-        {
-            var cam = Camera.main;
-            if (cam == null) return;
-            cam.clearFlags = CameraClearFlags.Skybox;
-            // tenta skybox procedural se não houver
-            if (RenderSettings.skybox == null)
-            {
-                Shader shader = Shader.Find("Skybox/Procedural");
-                if (shader == null) shader = Shader.Find("Skybox/6 Sided");
-                if (shader == null) shader = Shader.Find("Skybox/Cubemap");
-                if (shader != null)
-                {
-                    var mat = new Material(shader);
-                    RenderSettings.skybox = mat;
-                    Plugin.LogSrc.LogInfo("Sky aplicado com shader: " + shader.name);
-                }
-                else
-                {
-                    // fallback: cor de céu simples
-                    cam.clearFlags = CameraClearFlags.SolidColor;
-                    cam.backgroundColor = new Color(0.45f, 0.7f, 1.0f, 1f);
-                    Plugin.LogSrc.LogInfo("Sky shader nao encontrado; usando cor de céu.");
-                }
-            }
-            skyApplied = true;
-        }
-        catch (Exception e) { Plugin.LogSrc.LogWarning("Sky: " + e.Message); }
-    }
-
     private void LateUpdate()
     {
         try
         {
-            if (!skyApplied && Time.time > nextSkyTry) { nextSkyTry = Time.time + 3f; TryApplySky(); }
             if (!dumped && Time.time > 8f) { dumped = true; DumpCameras(); }
 
             var allCams = Camera.allCameras;
@@ -340,7 +304,7 @@ public class OrbitBehaviour : MonoBehaviour
                 if (n.IndexOf("Ungraded", StringComparison.OrdinalIgnoreCase) >= 0) nameMatch = false;
                 if (!nameMatch) continue;
                 if (go.GetComponent<Camera>() != null) continue;
-                if (!hasBot) return go.transform;
+                if (!hasBot) continue; // sem bot_state não adivinha (evita seguir player errado)
                 float d = Vector3.Distance(go.transform.position, botPos);
                 if (d < bestDist) { bestDist = d; best = go.transform; }
             }
