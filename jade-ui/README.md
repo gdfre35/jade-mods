@@ -6,8 +6,10 @@ Plugin BepInEx (IL2CPP) separado para reformulação de UI do Project Jade.
 
 - Move a barra de vida para o canto superior esquerdo (topo).
 - Move a barra de foco para o canto superior esquerdo (abaixo da vida).
+- Move ícones de buff/status para o canto superior esquerdo.
 - Oculta a barra de vida em cima do player (nameplate/world-space).
 - Move o mapa grande (tecla M) para o canto superior direito.
+- **F2**: ativa/desativa modo de edição para arrastar a UI com o mouse (ao desativar, salva posições).
 
 Pode ser usado junto com `jade-camera` e `jade-camera/sky-plugin`.
 

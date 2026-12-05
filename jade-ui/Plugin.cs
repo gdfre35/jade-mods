@@ -21,7 +21,7 @@ public class Plugin : BasePlugin
         GameObject.DontDestroyOnLoad(go);
         go.hideFlags = HideFlags.HideAndDontSave;
         go.AddComponent<UIBehaviourFix>();
-        Log.LogInfo("JadeUI carregado.");
+        Log.LogInfo("JadeUI carregado. F2 = modo editar/mover UI.");
     }
 }
 
@@ -45,6 +45,10 @@ public class UIBehaviourFix : MonoBehaviour
     private UIConfig cfg = new UIConfig();
     private float nextConfigReload = 0f;
     private string configPath = "";
+    private bool editMode = false;
+    private RectTransform dragging = null;
+    private string draggingKind = "";
+    private Vector2 dragOffset;
 
     private static string N(string s) => (s ?? "").ToLowerInvariant();
     private static bool IsWorld(Canvas c) => c != null && c.renderMode == RenderMode.WorldSpace;
@@ -69,7 +73,6 @@ public class UIBehaviourFix : MonoBehaviour
     }
     private static string GetJsonValue(string json, string key)
     {
-        // parser simples para "key": value
         string pat = "\"" + key + "\"";
         int i = json.IndexOf(pat, StringComparison.OrdinalIgnoreCase);
         if (i < 0) return null;
@@ -79,8 +82,7 @@ public class UIBehaviourFix : MonoBehaviour
         while (i < json.Length && char.IsWhiteSpace(json[i])) i++;
         if (i >= json.Length) return null;
         int j = i;
-        bool inStr = false;
-        if (json[i] == '"') { inStr = true; j = i + 1; while (j < json.Length && json[j] != '"') j++; return json.Substring(i+1, j - (i+1)); }
+        if (json[i] == '"') { j = i + 1; while (j < json.Length && json[j] != '"') j++; return json.Substring(i+1, j - (i+1)); }
         while (j < json.Length && json[j] != ',' && json[j] != '}' && json[j] != '\n' && json[j] != '\r') j++;
         return json.Substring(i, j - i).Trim();
     }
@@ -120,6 +122,7 @@ public class UIBehaviourFix : MonoBehaviour
     {
         try
         {
+            if (string.IsNullOrEmpty(configPath)) EnsureConfig();
             string json = "{\n" +
                 "  \"healthX\": " + cfg.healthX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"healthY\": " + cfg.healthY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
@@ -132,6 +135,7 @@ public class UIBehaviourFix : MonoBehaviour
                 "  \"hideOverheadHealth\": " + (cfg.hideOverheadHealth ? "true" : "false") + "\n" +
                 "}\n";
             System.IO.File.WriteAllText(configPath, json);
+            Plugin.LogSrc.LogInfo("Config salva: " + configPath);
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("SaveConfig: " + e.Message); }
     }
@@ -156,7 +160,6 @@ public class UIBehaviourFix : MonoBehaviour
                 seen.Add(id);
 
                 var rt = go.GetComponent<RectTransform>();
-                var pos = go.transform.position;
                 string root = go.transform.root != null ? go.transform.root.name : "(null)";
                 string parent = go.transform.parent != null ? go.transform.parent.name : "(null)";
                 string extra = "";
@@ -169,6 +172,57 @@ public class UIBehaviourFix : MonoBehaviour
             if (n > 0) Plugin.LogSrc.LogInfo("UI-CAND novos=" + n);
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Scan: " + e.Message); }
+    }
+
+    private string KindFor(string ln, bool world, string rootName)
+    {
+        if (world) return null;
+        if (rootName.Contains("nameplate") || rootName.Contains("overhead")) return null;
+        if (NameHas(ln, "enemy", "target", "monster", "mob", "other", "pet")) return null;
+
+        bool isHealth = NameHas(ln, "health", "vida") || ln == "hp" || (ln.Contains("life") && ln.Contains("bar"));
+        bool isFocus  = NameHas(ln, "focus", "foco", "mana", "stamina", "energy") || ln == "mp";
+        bool isBuff   = NameHas(ln, "buff", "debuff", "status", "effect", "aura", "cooldown");
+        bool isBigMap = ln.Contains("map") && !ln.Contains("mini");
+
+        if (isBigMap)
+        {
+            bool panel = ln == "map" || ln.Contains("map panel") || ln.Contains("mappanel") || ln.Contains("bigmap") || ln.Contains("worldmap") || ln.Contains("world map") || ln.Contains("mapwindow") || ln.Contains("map window") || ln.Contains("mapcontainer") || ln.Contains("map container") || ln.Contains("fullmap") || ln.EndsWith("map");
+            return panel ? "map" : null;
+        }
+        if (isHealth)
+        {
+            bool container = ln.EndsWith("bar") || ln.EndsWith("health") || ln.Contains("bar") || ln.Contains("slider") || ln.Contains("panel") || ln.Contains("group") || ln.Contains("container");
+            return container ? "health" : null;
+        }
+        if (isFocus)
+        {
+            bool container = ln.EndsWith("bar") || ln.EndsWith("focus") || ln.EndsWith("mana") || ln.EndsWith("stamina") || ln.Contains("bar") || ln.Contains("slider") || ln.Contains("panel") || ln.Contains("group") || ln.Contains("container");
+            return container ? "focus" : null;
+        }
+        if (isBuff)
+        {
+            bool container = NameHas(ln, "container", "panel", "group", "list", "grid", "bar", "holder", "area") || ln.EndsWith("buffs") || ln.EndsWith("debuffs") || ln.EndsWith("status") || ln.EndsWith("effects");
+            return container ? "buff" : null;
+        }
+        return null;
+    }
+
+    private Vector2 PosFor(string kind)
+    {
+        if (kind == "health") return new Vector2(cfg.healthX, cfg.healthY);
+        if (kind == "focus") return new Vector2(cfg.focusX, cfg.focusY);
+        if (kind == "buff") return new Vector2(cfg.buffX, cfg.buffY);
+        if (kind == "map") return new Vector2(cfg.mapX, cfg.mapY);
+        return Vector2.zero;
+    }
+
+    private void SetPosFor(string kind, Vector2 p)
+    {
+        if (kind == "health") { cfg.healthX = p.x; cfg.healthY = p.y; }
+        else if (kind == "focus") { cfg.focusX = p.x; cfg.focusY = p.y; }
+        else if (kind == "buff") { cfg.buffX = p.x; cfg.buffY = p.y; }
+        else if (kind == "map") { cfg.mapX = p.x; cfg.mapY = p.y; }
     }
 
     private void Apply()
@@ -200,52 +254,101 @@ public class UIBehaviourFix : MonoBehaviour
                     continue;
                 }
 
-                // 2) Mapa grande (M) para canto superior direito
-                bool isBigMap = ln.Contains("map") && !ln.Contains("mini");
-                if (isBigMap)
-                {
-                    var rtMap = go.GetComponent<RectTransform>();
-                    if (rtMap != null && !world)
-                    {
-                        bool panel = ln == "map" || ln.Contains("map panel") || ln.Contains("mappanel") || ln.Contains("bigmap") || ln.Contains("worldmap") || ln.Contains("world map") || ln.Contains("mapwindow") || ln.Contains("map window") || ln.Contains("mapcontainer") || ln.Contains("map container") || ln.Contains("fullmap") || ln.EndsWith("map");
-                        if (panel)
-                        {
-                            rtMap.anchorMin = new Vector2(1f, 1f);
-                            rtMap.anchorMax = new Vector2(1f, 1f);
-                            rtMap.pivot = new Vector2(1f, 1f);
-                            rtMap.anchoredPosition = new Vector2(cfg.mapX, cfg.mapY);
-                        }
-                    }
-                }
-
-                // 3) HUD health/focus/buffs para canto superior esquerdo
-                bool isHealth = NameHas(ln, "health", "vida") || ln == "hp" || (ln.Contains("life") && ln.Contains("bar"));
-                bool isFocus  = NameHas(ln, "focus", "foco", "mana", "stamina", "energy") || ln == "mp";
-                bool isBuff   = NameHas(ln, "buff", "debuff", "status", "effect", "aura", "cooldown");
-                if (!isHealth && !isFocus && !isBuff) continue;
-                if (world) continue;
-                if (rootName.Contains("nameplate") || rootName.Contains("overhead")) continue;
-                if (NameHas(ln, "enemy", "target", "monster", "mob", "other", "pet")) continue;
-
-                bool container;
-                if (isBuff)
-                    container = NameHas(ln, "container", "panel", "group", "list", "grid", "bar", "holder", "area") || ln.EndsWith("buffs") || ln.EndsWith("debuffs") || ln.EndsWith("status") || ln.EndsWith("effects");
-                else
-                    container = ln.EndsWith("bar") || ln.EndsWith("health") || ln.EndsWith("focus") || ln.EndsWith("mana") || ln.EndsWith("stamina") || ln.Contains("bar") || ln.Contains("slider") || ln.Contains("panel") || ln.Contains("group") || ln.Contains("container");
-                if (!container) continue;
-
+                string kind = KindFor(ln, world, rootName);
+                if (kind == null) continue;
                 var rt = go.GetComponent<RectTransform>();
                 if (rt == null || canvas == null) continue;
 
-                rt.anchorMin = new Vector2(0f, 1f);
-                rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 1f);
-                float x = isHealth ? cfg.healthX : (isFocus ? cfg.focusX : cfg.buffX);
-                float y = isHealth ? cfg.healthY : (isFocus ? cfg.focusY : cfg.buffY);
-                rt.anchoredPosition = new Vector2(x, y);
+                if (kind == "map")
+                {
+                    rt.anchorMin = new Vector2(1f, 1f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.pivot = new Vector2(1f, 1f);
+                }
+                else
+                {
+                    rt.anchorMin = new Vector2(0f, 1f);
+                    rt.anchorMax = new Vector2(0f, 1f);
+                    rt.pivot = new Vector2(0f, 1f);
+                }
+
+                if (!editMode || dragging != rt)
+                {
+                    rt.anchoredPosition = PosFor(kind);
+                }
             }
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Apply: " + e.Message); }
+    }
+
+    private void HandleEditMode()
+    {
+        try
+        {
+            if (Input.GetKeyDown(KeyCode.F2))
+            {
+                editMode = !editMode;
+                dragging = null;
+                draggingKind = "";
+                if (!editMode)
+                {
+                    SaveConfig();
+                    Plugin.LogSrc.LogInfo("Modo edição UI: OFF (posições salvas)");
+                }
+                else
+                {
+                    Plugin.LogSrc.LogInfo("Modo edição UI: ON (arraste com mouse, F2 para salvar)");
+                }
+            }
+
+            if (!editMode) return;
+
+            Vector2 mouse = Input.mousePosition;
+            if (Input.GetMouseButtonDown(0))
+            {
+                // encontra alvo sob o mouse
+                var all = GameObject.FindObjectsOfType<GameObject>();
+                foreach (var go in all)
+                {
+                    if (go == null) continue;
+                    var rt = go.GetComponent<RectTransform>();
+                    if (rt == null) continue;
+                    var canvas = go.GetComponentInParent<Canvas>();
+                    if (canvas == null || IsWorld(canvas)) continue;
+                    string kind = KindFor(N(go.name), false, N(go.transform.root != null ? go.transform.root.name : ""));
+                    if (kind == null) continue;
+                    Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                    if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam))
+                    {
+                        dragging = rt;
+                        draggingKind = kind;
+                        RectTransformUtility.ScreenPointToLocalPointInRectangle(rt.parent as RectTransform, mouse, cam, out var local);
+                        dragOffset = rt.anchoredPosition - local;
+                        break;
+                    }
+                }
+            }
+
+            if (dragging != null && Input.GetMouseButton(0))
+            {
+                var parent = dragging.parent as RectTransform;
+                var canvas = dragging.GetComponentInParent<Canvas>();
+                Camera cam = (canvas != null && canvas.renderMode == RenderMode.ScreenSpaceOverlay) ? null : (canvas != null ? canvas.worldCamera : null);
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, mouse, cam, out var local))
+                {
+                    Vector2 newPos = local + dragOffset;
+                    dragging.anchoredPosition = newPos;
+                    SetPosFor(draggingKind, newPos);
+                }
+            }
+
+            if (Input.GetMouseButtonUp(0))
+            {
+                dragging = null;
+                draggingKind = "";
+            }
+        }
+        catch (Exception e) { Plugin.LogSrc.LogWarning("EditMode: " + e.Message); }
     }
 
     private void LateUpdate()
@@ -253,11 +356,34 @@ public class UIBehaviourFix : MonoBehaviour
         if (Time.time >= nextConfigReload)
         {
             nextConfigReload = Time.time + 2f;
-            EnsureConfig();
+            // em modo edição não recarrega do arquivo para não sobrescrever arraste
+            if (!editMode) EnsureConfig();
+            else EnsureConfigPathOnly();
         }
-        if (Time.time < nextScan) return;
-        nextScan = Time.time + 3f;
-        Scan();
-        Apply();
+
+        if (Time.time >= nextScan)
+        {
+            nextScan = Time.time + 3f;
+            Scan();
+            Apply();
+        }
+        else if (editMode)
+        {
+            // em modo edição aplica posições (menos o que está sendo arrastado) para manter responsivo
+            Apply();
+        }
+
+        HandleEditMode();
+    }
+
+    private void EnsureConfigPathOnly()
+    {
+        if (!string.IsNullOrEmpty(configPath)) return;
+        try {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string cfgDir = System.IO.Path.Combine(baseDir, "BepInEx", "config");
+            System.IO.Directory.CreateDirectory(cfgDir);
+            configPath = System.IO.Path.Combine(cfgDir, "JadeUI.json");
+        } catch { }
     }
 }
