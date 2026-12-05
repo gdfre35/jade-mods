@@ -9,7 +9,8 @@ Plugin BepInEx (IL2CPP) separado para reformulação de UI do Project Jade.
 - Move ícones de buff/status para o canto superior esquerdo.
 - Oculta a barra de vida em cima do player (nameplate/world-space).
 - Move o mapa grande (tecla M) para o canto superior direito.
-- **F2**: ativa/desativa modo de edição para arrastar a UI com o mouse (ao desativar, salva posições).
+- Suporta também barra de XP/exp, botões de menu, poção/slots e botões de ataque (heurística por nome) + qualquer elemento arrastado no modo edição.
+- **F2**: ativa/desativa modo de edição para arrastar a UI com o mouse (ao soltar/sair, salva posições).
 
 Pode ser usado junto com `jade-camera` e `jade-camera/sky-plugin`.
 
@@ -33,6 +34,8 @@ O plugin cria/usa `BepInEx/config/JadeUI.json` (recarrega a cada 2s, sem reinici
   "focusY": -38,
   "buffX": 10,
   "buffY": -70,
+  "expX": 10,
+  "expY": -100,
   "mapX": -20,
   "mapY": -20,
   "hideOverheadHealth": true
@@ -44,6 +47,8 @@ O plugin cria/usa `BepInEx/config/JadeUI.json` (recarrega a cada 2s, sem reinici
 - `buffX/buffY`: posição dos ícones de buff/status (canto superior esquerdo).
 - `mapX/mapY`: posição do mapa grande (M) (canto superior direito).
 - `hideOverheadHealth`: oculta barra de vida sobre o player.
+
+Posições de elementos extras (menu/botões/poção/ataque/XP etc.) movidos no modo F2 são salvas em `BepInEx/config/JadeUI.custom.txt`.
 
 ## Nota
 

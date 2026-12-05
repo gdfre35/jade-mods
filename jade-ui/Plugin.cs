@@ -33,6 +33,8 @@ public class UIConfig
     public float focusY = -38f;
     public float buffX = 10f;
     public float buffY = -70f;
+    public float expX = 10f;
+    public float expY = -100f;
     public float mapX = -20f;
     public float mapY = -20f;
     public bool hideOverheadHealth = true;
@@ -45,10 +47,13 @@ public class UIBehaviourFix : MonoBehaviour
     private UIConfig cfg = new UIConfig();
     private float nextConfigReload = 0f;
     private string configPath = "";
+    private string customPath = "";
     private bool editMode = false;
     private RectTransform dragging = null;
     private string draggingKind = "";
+    private string draggingName = "";
     private Vector2 dragOffset;
+    private Dictionary<string, Vector2> customPos = new Dictionary<string, Vector2>();
 
     private static string N(string s) => (s ?? "").ToLowerInvariant();
     private static bool IsWorld(Canvas c) => c != null && c.renderMode == RenderMode.WorldSpace;
@@ -87,17 +92,54 @@ public class UIBehaviourFix : MonoBehaviour
         return json.Substring(i, j - i).Trim();
     }
 
+    private void EnsureConfigPath()
+    {
+        if (!string.IsNullOrEmpty(configPath)) return;
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string cfgDir = System.IO.Path.Combine(baseDir, "BepInEx", "config");
+        System.IO.Directory.CreateDirectory(cfgDir);
+        configPath = System.IO.Path.Combine(cfgDir, "JadeUI.json");
+        customPath = System.IO.Path.Combine(cfgDir, "JadeUI.custom.txt");
+    }
+
+    private void LoadCustom()
+    {
+        try
+        {
+            EnsureConfigPath();
+            if (!System.IO.File.Exists(customPath)) return;
+            foreach (var line in System.IO.File.ReadAllLines(customPath))
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                var parts = line.Split('|');
+                if (parts.Length < 3) continue;
+                string name = parts[0];
+                float x = ParseFloat(parts[1], 0f);
+                float y = ParseFloat(parts[2], 0f);
+                if (!string.IsNullOrEmpty(name)) customPos[name] = new Vector2(x, y);
+            }
+        }
+        catch (Exception e) { Plugin.LogSrc.LogWarning("LoadCustom: " + e.Message); }
+    }
+
+    private void SaveCustom()
+    {
+        try
+        {
+            EnsureConfigPath();
+            var lines = new List<string>();
+            foreach (var kv in customPos)
+                lines.Add(kv.Key + "|" + kv.Value.x.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + kv.Value.y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            System.IO.File.WriteAllLines(customPath, lines.ToArray());
+        }
+        catch (Exception e) { Plugin.LogSrc.LogWarning("SaveCustom: " + e.Message); }
+    }
+
     private void EnsureConfig()
     {
         try
         {
-            if (string.IsNullOrEmpty(configPath))
-            {
-                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                string cfgDir = System.IO.Path.Combine(baseDir, "BepInEx", "config");
-                System.IO.Directory.CreateDirectory(cfgDir);
-                configPath = System.IO.Path.Combine(cfgDir, "JadeUI.json");
-            }
+            EnsureConfigPath();
             if (!System.IO.File.Exists(configPath))
             {
                 SaveConfig();
@@ -111,9 +153,12 @@ public class UIBehaviourFix : MonoBehaviour
             v = GetJsonValue(json, "focusY"); if (v != null) cfg.focusY = ParseFloat(v, cfg.focusY);
             v = GetJsonValue(json, "buffX"); if (v != null) cfg.buffX = ParseFloat(v, cfg.buffX);
             v = GetJsonValue(json, "buffY"); if (v != null) cfg.buffY = ParseFloat(v, cfg.buffY);
+            v = GetJsonValue(json, "expX"); if (v != null) cfg.expX = ParseFloat(v, cfg.expX);
+            v = GetJsonValue(json, "expY"); if (v != null) cfg.expY = ParseFloat(v, cfg.expY);
             v = GetJsonValue(json, "mapX"); if (v != null) cfg.mapX = ParseFloat(v, cfg.mapX);
             v = GetJsonValue(json, "mapY"); if (v != null) cfg.mapY = ParseFloat(v, cfg.mapY);
             v = GetJsonValue(json, "hideOverheadHealth"); if (v != null) cfg.hideOverheadHealth = ParseBool(v, cfg.hideOverheadHealth);
+            LoadCustom();
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Config: " + e.Message); }
     }
@@ -130,11 +175,14 @@ public class UIBehaviourFix : MonoBehaviour
                 "  \"focusY\": " + cfg.focusY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"buffX\": " + cfg.buffX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"buffY\": " + cfg.buffY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"expX\": " + cfg.expX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"expY\": " + cfg.expY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"mapX\": " + cfg.mapX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"mapY\": " + cfg.mapY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"hideOverheadHealth\": " + (cfg.hideOverheadHealth ? "true" : "false") + "\n" +
                 "}\n";
             System.IO.File.WriteAllText(configPath, json);
+            SaveCustom();
             Plugin.LogSrc.LogInfo("Config salva: " + configPath);
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("SaveConfig: " + e.Message); }
@@ -184,6 +232,10 @@ public class UIBehaviourFix : MonoBehaviour
         bool isFocus  = NameHas(ln, "focus", "foco", "mana", "stamina", "energy") || ln == "mp";
         bool isBuff   = NameHas(ln, "buff", "debuff", "status", "effect", "aura", "cooldown");
         bool isBigMap = ln.Contains("map") && !ln.Contains("mini");
+        bool isExp    = NameHas(ln, "exp", "xp", "experience", "experiencia");
+        bool isMenu   = NameHas(ln, "menu", "button", "btn", "hudmenu", "settings", "bag", "inventory", "skillbutton");
+        bool isPotion = NameHas(ln, "potion", "pocao", "poção", "consumable", "quickslot", "quick slot", "hotbar", "hot bar", "itemslot", "slot");
+        bool isAttack = NameHas(ln, "attack", "atack", "ataque", "combat", "skill");
 
         if (isBigMap)
         {
@@ -200,29 +252,44 @@ public class UIBehaviourFix : MonoBehaviour
             bool container = ln.EndsWith("bar") || ln.EndsWith("focus") || ln.EndsWith("mana") || ln.EndsWith("stamina") || ln.Contains("bar") || ln.Contains("slider") || ln.Contains("panel") || ln.Contains("group") || ln.Contains("container");
             return container ? "focus" : null;
         }
+        if (isExp)
+        {
+            bool container = NameHas(ln, "bar", "slider", "panel", "group", "container", "bg", "background") || ln.EndsWith("exp") || ln.EndsWith("xp");
+            return container ? "exp" : null;
+        }
         if (isBuff)
         {
             bool container = NameHas(ln, "container", "panel", "group", "list", "grid", "bar", "holder", "area") || ln.EndsWith("buffs") || ln.EndsWith("debuffs") || ln.EndsWith("status") || ln.EndsWith("effects");
             return container ? "buff" : null;
         }
+        // elementos genéricos movíveis no modo edição (menu/botoes/pocao/ataque/hotbar)
+        if (isPotion || isAttack || isMenu)
+        {
+            // evita textos/labels pequenos demais? deixamos container-like
+            return "generic";
+        }
         return null;
     }
 
-    private Vector2 PosFor(string kind)
+    private Vector2 PosFor(string kind, string name)
     {
         if (kind == "health") return new Vector2(cfg.healthX, cfg.healthY);
         if (kind == "focus") return new Vector2(cfg.focusX, cfg.focusY);
         if (kind == "buff") return new Vector2(cfg.buffX, cfg.buffY);
+        if (kind == "exp") return new Vector2(cfg.expX, cfg.expY);
         if (kind == "map") return new Vector2(cfg.mapX, cfg.mapY);
-        return Vector2.zero;
+        if (kind == "generic" && !string.IsNullOrEmpty(name) && customPos.ContainsKey(name)) return customPos[name];
+        return new Vector2(float.NaN, float.NaN);
     }
 
-    private void SetPosFor(string kind, Vector2 p)
+    private void SetPosFor(string kind, string name, Vector2 p)
     {
         if (kind == "health") { cfg.healthX = p.x; cfg.healthY = p.y; }
         else if (kind == "focus") { cfg.focusX = p.x; cfg.focusY = p.y; }
         else if (kind == "buff") { cfg.buffX = p.x; cfg.buffY = p.y; }
+        else if (kind == "exp") { cfg.expX = p.x; cfg.expY = p.y; }
         else if (kind == "map") { cfg.mapX = p.x; cfg.mapY = p.y; }
+        else if (kind == "generic" && !string.IsNullOrEmpty(name)) { customPos[name] = p; }
     }
 
     private void Apply()
@@ -259,6 +326,9 @@ public class UIBehaviourFix : MonoBehaviour
                 var rt = go.GetComponent<RectTransform>();
                 if (rt == null || canvas == null) continue;
 
+                // para generic, só aplica se já existe posição salva
+                if (kind == "generic" && !customPos.ContainsKey(name)) continue;
+
                 if (kind == "map")
                 {
                     rt.anchorMin = new Vector2(1f, 1f);
@@ -274,7 +344,8 @@ public class UIBehaviourFix : MonoBehaviour
 
                 if (!editMode || dragging != rt)
                 {
-                    rt.anchoredPosition = PosFor(kind);
+                    Vector2 p = PosFor(kind, name);
+                    if (!float.IsNaN(p.x)) rt.anchoredPosition = p;
                 }
             }
         }
@@ -315,13 +386,16 @@ public class UIBehaviourFix : MonoBehaviour
                     if (rt == null) continue;
                     var canvas = go.GetComponentInParent<Canvas>();
                     if (canvas == null || IsWorld(canvas)) continue;
-                    string kind = KindFor(N(go.name), false, N(go.transform.root != null ? go.transform.root.name : ""));
-                    if (kind == null) continue;
+                    string nm = go.name ?? "";
+                    string kind = KindFor(N(nm), false, N(go.transform.root != null ? go.transform.root.name : ""));
+                    // em modo edição, permite mover qualquer UI de tela
+                    if (kind == null) kind = "generic";
                     Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
                     if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam))
                     {
                         dragging = rt;
                         draggingKind = kind;
+                        draggingName = nm;
                         RectTransformUtility.ScreenPointToLocalPointInRectangle(rt.parent as RectTransform, mouse, cam, out var local);
                         dragOffset = rt.anchoredPosition - local;
                         break;
@@ -338,14 +412,16 @@ public class UIBehaviourFix : MonoBehaviour
                 {
                     Vector2 newPos = local + dragOffset;
                     dragging.anchoredPosition = newPos;
-                    SetPosFor(draggingKind, newPos);
+                    SetPosFor(draggingKind, draggingName, newPos);
                 }
             }
 
             if (Input.GetMouseButtonUp(0))
             {
+                if (dragging != null) SaveConfig();
                 dragging = null;
                 draggingKind = "";
+                draggingName = "";
             }
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("EditMode: " + e.Message); }
@@ -365,14 +441,8 @@ public class UIBehaviourFix : MonoBehaviour
         {
             nextScan = Time.time + 3f;
             Scan();
-            Apply();
         }
-        else if (editMode)
-        {
-            // em modo edição aplica posições (menos o que está sendo arrastado) para manter responsivo
-            Apply();
-        }
-
+        Apply();
         HandleEditMode();
     }
 

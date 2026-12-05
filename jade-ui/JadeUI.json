@@ -5,6 +5,8 @@
   "focusY": -38,
   "buffX": 10,
   "buffY": -70,
+  "expX": 10,
+  "expY": -100,
   "mapX": -20,
   "mapY": -20,
   "hideOverheadHealth": true
