@@ -29,6 +29,8 @@ O plugin cria/usa `BepInEx/config/JadeUI.json` (recarrega a cada 2s, sem reinici
   "healthY": -10,
   "focusX": 10,
   "focusY": -38,
+  "buffX": 10,
+  "buffY": -70,
   "mapX": -20,
   "mapY": -20,
   "hideOverheadHealth": true
@@ -37,6 +39,7 @@ O plugin cria/usa `BepInEx/config/JadeUI.json` (recarrega a cada 2s, sem reinici
 
 - `healthX/healthY`: posição da barra de vida (canto superior esquerdo).
 - `focusX/focusY`: posição da barra de foco (canto superior esquerdo).
+- `buffX/buffY`: posição dos ícones de buff/status (canto superior esquerdo).
 - `mapX/mapY`: posição do mapa grande (M) (canto superior direito).
 - `hideOverheadHealth`: oculta barra de vida sobre o player.
 

@@ -31,6 +31,8 @@ public class UIConfig
     public float healthY = -10f;
     public float focusX = 10f;
     public float focusY = -38f;
+    public float buffX = 10f;
+    public float buffY = -70f;
     public float mapX = -20f;
     public float mapY = -20f;
     public bool hideOverheadHealth = true;
@@ -105,6 +107,8 @@ public class UIBehaviourFix : MonoBehaviour
             v = GetJsonValue(json, "healthY"); if (v != null) cfg.healthY = ParseFloat(v, cfg.healthY);
             v = GetJsonValue(json, "focusX"); if (v != null) cfg.focusX = ParseFloat(v, cfg.focusX);
             v = GetJsonValue(json, "focusY"); if (v != null) cfg.focusY = ParseFloat(v, cfg.focusY);
+            v = GetJsonValue(json, "buffX"); if (v != null) cfg.buffX = ParseFloat(v, cfg.buffX);
+            v = GetJsonValue(json, "buffY"); if (v != null) cfg.buffY = ParseFloat(v, cfg.buffY);
             v = GetJsonValue(json, "mapX"); if (v != null) cfg.mapX = ParseFloat(v, cfg.mapX);
             v = GetJsonValue(json, "mapY"); if (v != null) cfg.mapY = ParseFloat(v, cfg.mapY);
             v = GetJsonValue(json, "hideOverheadHealth"); if (v != null) cfg.hideOverheadHealth = ParseBool(v, cfg.hideOverheadHealth);
@@ -121,6 +125,8 @@ public class UIBehaviourFix : MonoBehaviour
                 "  \"healthY\": " + cfg.healthY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"focusX\": " + cfg.focusX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"focusY\": " + cfg.focusY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"buffX\": " + cfg.buffX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"buffY\": " + cfg.buffY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"mapX\": " + cfg.mapX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"mapY\": " + cfg.mapY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
                 "  \"hideOverheadHealth\": " + (cfg.hideOverheadHealth ? "true" : "false") + "\n" +
@@ -212,15 +218,20 @@ public class UIBehaviourFix : MonoBehaviour
                     }
                 }
 
-                // 3) HUD health/focus para canto superior esquerdo
+                // 3) HUD health/focus/buffs para canto superior esquerdo
                 bool isHealth = NameHas(ln, "health", "vida") || ln == "hp" || (ln.Contains("life") && ln.Contains("bar"));
                 bool isFocus  = NameHas(ln, "focus", "foco", "mana", "stamina", "energy") || ln == "mp";
-                if (!isHealth && !isFocus) continue;
+                bool isBuff   = NameHas(ln, "buff", "debuff", "status", "effect", "aura", "cooldown");
+                if (!isHealth && !isFocus && !isBuff) continue;
                 if (world) continue;
                 if (rootName.Contains("nameplate") || rootName.Contains("overhead")) continue;
                 if (NameHas(ln, "enemy", "target", "monster", "mob", "other", "pet")) continue;
-                // evita sub-elementos pequenos (fill/bg) - preferir container/bar
-                bool container = ln.EndsWith("bar") || ln.EndsWith("health") || ln.EndsWith("focus") || ln.EndsWith("mana") || ln.EndsWith("stamina") || ln.Contains("bar") || ln.Contains("slider") || ln.Contains("panel") || ln.Contains("group") || ln.Contains("container");
+
+                bool container;
+                if (isBuff)
+                    container = NameHas(ln, "container", "panel", "group", "list", "grid", "bar", "holder", "area") || ln.EndsWith("buffs") || ln.EndsWith("debuffs") || ln.EndsWith("status") || ln.EndsWith("effects");
+                else
+                    container = ln.EndsWith("bar") || ln.EndsWith("health") || ln.EndsWith("focus") || ln.EndsWith("mana") || ln.EndsWith("stamina") || ln.Contains("bar") || ln.Contains("slider") || ln.Contains("panel") || ln.Contains("group") || ln.Contains("container");
                 if (!container) continue;
 
                 var rt = go.GetComponent<RectTransform>();
@@ -229,8 +240,8 @@ public class UIBehaviourFix : MonoBehaviour
                 rt.anchorMin = new Vector2(0f, 1f);
                 rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 1f);
-                float x = isHealth ? cfg.healthX : cfg.focusX;
-                float y = isHealth ? cfg.healthY : cfg.focusY;
+                float x = isHealth ? cfg.healthX : (isFocus ? cfg.focusX : cfg.buffX);
+                float y = isHealth ? cfg.healthY : (isFocus ? cfg.focusY : cfg.buffY);
                 rt.anchoredPosition = new Vector2(x, y);
             }
         }
