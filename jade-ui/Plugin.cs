@@ -56,8 +56,14 @@ public class UIBehaviourFix : MonoBehaviour
     private Vector2 dragOffset;
     private Dictionary<string, Vector2> customPos = new Dictionary<string, Vector2>();
 
-    class Target { public RectTransform rt; public string kind; public string name; public int id; }
+    class Target {
+        public RectTransform rt; public string kind; public string name; public int id;
+        public Vector2 origAnchorMin, origAnchorMax, origPivot, origAnchoredPos;
+        public bool hasOrig;
+    }
     private List<Target> targets = new List<Target>();
+    private Dictionary<int, Target> known = new Dictionary<int, Target>();
+    private bool applyEnabled = true;
 
     private static string N(string s) => (s ?? "").ToLowerInvariant();
     private static bool IsWorld(Canvas c) => c != null && c.renderMode == RenderMode.WorldSpace;
@@ -144,8 +150,11 @@ public class UIBehaviourFix : MonoBehaviour
         try
         {
             EnsureConfigPath();
+            string def = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.default");
+            if (System.IO.File.Exists(def)) { applyEnabled = false; return; }
             if (!System.IO.File.Exists(configPath))
             {
+                if (!applyEnabled) return; // resetado para padrão do jogo
                 SaveConfig();
                 Plugin.LogSrc.LogInfo("Config criada: " + configPath);
                 return;
@@ -187,6 +196,7 @@ public class UIBehaviourFix : MonoBehaviour
                 "}\n";
             System.IO.File.WriteAllText(configPath, json);
             SaveCustom();
+            try { string def = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.default"); if (System.IO.File.Exists(def)) System.IO.File.Delete(def); } catch { }
             Plugin.LogSrc.LogInfo("Config salva: " + configPath);
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("SaveConfig: " + e.Message); }
@@ -227,7 +237,17 @@ public class UIBehaviourFix : MonoBehaviour
                 if (rt == null || canvas == null) continue;
                 if (kind == "generic" && !customPos.ContainsKey(name)) continue;
 
-                newTargets.Add(new Target { rt = rt, kind = kind, name = name, id = go.GetInstanceID() });
+                Target t;
+                if (known.ContainsKey(id)) {
+                    t = known[id];
+                    t.rt = rt; t.kind = kind; t.name = name;
+                } else {
+                    t = new Target { rt = rt, kind = kind, name = name, id = id,
+                        origAnchorMin = rt.anchorMin, origAnchorMax = rt.anchorMax,
+                        origPivot = rt.pivot, origAnchoredPos = rt.anchoredPosition, hasOrig = true };
+                    known[id] = t;
+                }
+                newTargets.Add(t);
 
                 int id = go.GetInstanceID();
                 if (seen.Contains(id)) continue;
@@ -317,6 +337,7 @@ public class UIBehaviourFix : MonoBehaviour
     {
         try
         {
+            if (!applyEnabled) return;
             for (int i = 0; i < targets.Count; i++)
             {
                 var t = targets[i];
@@ -363,15 +384,33 @@ public class UIBehaviourFix : MonoBehaviour
 
     private void ResetToDefault()
     {
+        // restaura posições originais capturadas
+        try {
+            foreach (var kv in known)
+            {
+                var t = kv.Value;
+                if (t == null || t.rt == null || !t.hasOrig) continue;
+                t.rt.anchorMin = t.origAnchorMin;
+                t.rt.anchorMax = t.origAnchorMax;
+                t.rt.pivot = t.origPivot;
+                t.rt.anchoredPosition = t.origAnchoredPos;
+            }
+        } catch { }
+
         cfg = new UIConfig();
         customPos.Clear();
+        applyEnabled = false; // volta ao padrão do jogo (sem forçar layout)
         try {
             EnsureConfigPath();
             if (System.IO.File.Exists(configPath)) System.IO.File.Delete(configPath);
             if (!string.IsNullOrEmpty(customPath) && System.IO.File.Exists(customPath)) System.IO.File.Delete(customPath);
+            string flag = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.editmode");
+            if (System.IO.File.Exists(flag)) System.IO.File.Delete(flag);
+            string def = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.default");
+            System.IO.File.WriteAllText(def, "default");
         } catch { }
-        SaveConfig();
-        Plugin.LogSrc.LogInfo("UI resetada para padrão.");
+        editMode = false;
+        Plugin.LogSrc.LogInfo("UI resetada para padrão do jogo.");
     }
 
     private void CheckEditToggleFile()
@@ -423,6 +462,7 @@ public class UIBehaviourFix : MonoBehaviour
                 } catch { }
                 if (!editMode)
                 {
+                    applyEnabled = true;
                     SaveConfig();
                     Plugin.LogSrc.LogInfo("Modo edição UI: OFF (posições salvas)");
                 }
@@ -593,7 +633,7 @@ public class UIBehaviourFix : MonoBehaviour
 
             if (ms.leftButton.wasReleasedThisFrame)
             {
-                if (dragging != null) SaveConfig();
+                if (dragging != null) { applyEnabled = true; SaveConfig(); }
                 dragging = null;
                 draggingKind = "";
                 draggingName = "";
