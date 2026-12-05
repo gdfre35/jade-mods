@@ -467,6 +467,8 @@ public class UIBehaviourFix : MonoBehaviour
                     string ln = N(nm);
                     string kind = KindFor(ln, false, N(go.transform.root != null ? go.transform.root.name : ""));
 
+                    bool isInternal = ln.Contains("fill") || ln.Contains("background") || ln.Contains("bg") || ln.Contains("shadow") || ln.Contains("text") || ln.Contains("value") || ln.Contains("label") || ln.Contains("icon") || ln.Contains("image") || ln.Contains("img") || ln.Contains("amount") || ln.Contains("number") || ln.Contains("title") || ln.Contains("name");
+
                     // sobe para achar container nomeado/tipo conhecido (evita mover só sombra/texto/fill)
                     RectTransform chosen = rt;
                     string chosenKind = kind;
@@ -478,18 +480,18 @@ public class UIBehaviourFix : MonoBehaviour
                         string wname = walk.gameObject.name ?? "";
                         string wln = N(wname);
                         string wk = KindFor(wln, false, N(walk.root != null ? walk.root.name : ""));
+                        bool tooBigName = wln == "bottom bar" || wln == "windows" || wln == "hud" || wln == "canvas" || wln.Contains("screen") || wln.Contains("root");
                         if (wk != null && wk != "generic")
                         {
                             chosen = walk; chosenKind = wk; chosenName = wname; break;
                         }
-                        // se clicou em parte interna, sobe até achar um container/botão/slot
-                        bool isInternal = wln.Contains("fill") || wln.Contains("background") || wln.Contains("bg") || wln.Contains("shadow") || wln.Contains("text") || wln.Contains("value") || wln.Contains("label") || wln.Contains("icon") || wln.Contains("image") || wln.Contains("img") || wln.Contains("amount") || wln.Contains("number");
-                        bool looksContainer = wln.Contains("button") || wln.Contains("btn") || wln.Contains("slot") || wln.Contains("item") || wln.Contains("potion") || wln.Contains("attack") || wln.Contains("skill") || wln.Contains("menu") || wln.Contains("bar") || wln.Contains("container") || wln.Contains("group") || wln.Contains("panel");
-                        if (isInternal)
+                        bool wInternal = wln.Contains("fill") || wln.Contains("background") || wln.Contains("bg") || wln.Contains("shadow") || wln.Contains("text") || wln.Contains("value") || wln.Contains("label") || wln.Contains("icon") || wln.Contains("image") || wln.Contains("img") || wln.Contains("amount") || wln.Contains("number") || wln.Contains("title") || wln.Contains("name");
+                        bool looksContainer = wln.Contains("button") || wln.Contains("btn") || wln.Contains("slot") || wln.Contains("item") || wln.Contains("potion") || wln.Contains("attack") || wln.Contains("skill") || wln.Contains("menu") || wln.Contains("hotkey") || wln.Contains("action") || wln.Contains("ability") || wln.Contains("container") || wln.Contains("group") || wln.Contains("panel") || wln.Contains("holder");
+                        if (wInternal)
                         {
                             walk = walk.parent as RectTransform; up++; continue;
                         }
-                        if (looksContainer)
+                        if (looksContainer && !tooBigName)
                         {
                             chosen = walk; chosenKind = wk ?? "generic"; chosenName = wname; break;
                         }
@@ -498,11 +500,44 @@ public class UIBehaviourFix : MonoBehaviour
                     }
                     if (chosenKind == null) chosenKind = "generic";
 
-                    bool internalPiece = (ln.Contains("fill") || ln.Contains("background") || ln.Contains("bg") || ln.Contains("shadow") || ln.Contains("text") || ln.Contains("value") || ln.Contains("label") || ln.Contains("icon") || ln.Contains("image") || ln.Contains("img") || ln.Contains("amount") || ln.Contains("number"));
-                    if (internalPiece && chosen == rt)
+                    if (isInternal && chosen == rt)
                     {
                         var p = rt.parent as RectTransform;
                         if (p != null) { chosen = p; chosenName = p.gameObject.name ?? nm; chosenKind = KindFor(N(chosenName), false, N(p.root != null ? p.root.name : "")) ?? "generic"; }
+                    }
+
+                    // evita pegar containers enormes (painel inteiro / bottom bar / windows)
+                    float chosenArea = Mathf.Abs(chosen.rect.width * chosen.rect.height);
+                    string cLn = N(chosenName);
+                    bool huge = chosenArea > 250000f || cLn == "bottom bar" || cLn == "windows" || cLn == "hud" || cLn == "canvas" || cLn.Contains("screen");
+                    if (huge)
+                    {
+                        // tenta achar um filho/ancestral intermediário menor sob o mouse
+                        RectTransform smaller = null; string smallerName = null; string smallerKind = null; float smallerArea = float.MaxValue;
+                        foreach (var go2 in all)
+                        {
+                            if (go2 == null) continue;
+                            var rt2 = go2.GetComponent<RectTransform>();
+                            if (rt2 == null) continue;
+                            var cv2 = go2.GetComponentInParent<Canvas>();
+                            if (cv2 == null || IsWorld(cv2)) continue;
+                            Camera cam2 = cv2.renderMode == RenderMode.ScreenSpaceOverlay ? null : cv2.worldCamera;
+                            if (!RectTransformUtility.RectangleContainsScreenPoint(rt2, mouse, cam2)) continue;
+                            if (!rt2.IsChildOf(chosen)) continue;
+                            float a2 = Mathf.Abs(rt2.rect.width * rt2.rect.height);
+                            if (a2 <= 0 || a2 > 120000f) continue;
+                            string n2 = go2.name ?? "";
+                            string ln2 = N(n2);
+                            bool bad2 = ln2.Contains("text") || ln2.Contains("label") || ln2.Contains("fill") || ln2.Contains("background") || ln2.Contains("shadow");
+                            if (bad2) continue;
+                            int d2 = 0; var tt2 = rt2.transform; while (tt2 != null) { d2++; tt2 = tt2.parent; }
+                            // pega o mais profundo dentro do range aceitável
+                            if (smaller == null || d2 > 0)
+                            {
+                                if (smaller == null || a2 < smallerArea) { smaller = rt2; smallerName = n2; smallerKind = KindFor(ln2, false, N(rt2.root!=null?rt2.root.name:"")) ?? "generic"; smallerArea = a2; }
+                            }
+                        }
+                        if (smaller != null) { chosen = smaller; chosenName = smallerName; chosenKind = smallerKind; chosenArea = smallerArea; }
                     }
 
                     float area = Mathf.Abs(chosen.rect.width * chosen.rect.height);
