@@ -361,6 +361,19 @@ public class UIBehaviourFix : MonoBehaviour
         return false;
     }
 
+    private void ResetToDefault()
+    {
+        cfg = new UIConfig();
+        customPos.Clear();
+        try {
+            EnsureConfigPath();
+            if (System.IO.File.Exists(configPath)) System.IO.File.Delete(configPath);
+            if (!string.IsNullOrEmpty(customPath) && System.IO.File.Exists(customPath)) System.IO.File.Delete(customPath);
+        } catch { }
+        SaveConfig();
+        Plugin.LogSrc.LogInfo("UI resetada para padrão.");
+    }
+
     private void CheckEditToggleFile()
     {
         try {
@@ -373,6 +386,13 @@ public class UIBehaviourFix : MonoBehaviour
                 dragging = null; draggingKind = ""; draggingName = "";
                 if (!editMode) { SaveConfig(); Plugin.LogSrc.LogInfo("Modo edição UI: OFF (posições salvas)"); }
                 else { Plugin.LogSrc.LogInfo("Modo edição UI: ON (arraste com mouse, remova JadeUI.editmode para salvar)"); }
+            }
+
+            string resetFlag = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.reset");
+            if (System.IO.File.Exists(resetFlag))
+            {
+                try { System.IO.File.Delete(resetFlag); } catch { }
+                ResetToDefault();
             }
         } catch { }
     }
@@ -411,6 +431,12 @@ public class UIBehaviourFix : MonoBehaviour
                     Plugin.LogSrc.LogInfo("Modo edição UI: ON (arraste com mouse, F2 para salvar)");
                 }
             }
+
+            // F4 = resetar para padrão
+            try {
+                var kb = Keyboard.current;
+                if (kb != null && kb.f4Key.wasPressedThisFrame) ResetToDefault();
+            } catch { }
 
             if (!editMode) return;
             if (ms == null) return;
