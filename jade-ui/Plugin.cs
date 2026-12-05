@@ -3,6 +3,7 @@ using BepInEx.Unity.IL2CPP;
 using BepInEx.Logging;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using Il2CppInterop.Runtime.Injection;
 using System;
 using System.Collections.Generic;
@@ -356,11 +357,14 @@ public class UIBehaviourFix : MonoBehaviour
     {
         try
         {
-            if (Input.GetKeyDown(KeyCode.F2))
+            var kb = Keyboard.current;
+            var ms = Mouse.current;
+            if (kb != null && kb.f2Key.wasPressedThisFrame)
             {
                 editMode = !editMode;
                 dragging = null;
                 draggingKind = "";
+                draggingName = "";
                 if (!editMode)
                 {
                     SaveConfig();
@@ -373,9 +377,10 @@ public class UIBehaviourFix : MonoBehaviour
             }
 
             if (!editMode) return;
+            if (ms == null) return;
 
-            Vector2 mouse = Input.mousePosition;
-            if (Input.GetMouseButtonDown(0))
+            Vector2 mouse = ms.position.ReadValue();
+            if (ms.leftButton.wasPressedThisFrame)
             {
                 // encontra alvo sob o mouse
                 var all = GameObject.FindObjectsOfType<GameObject>();
@@ -403,7 +408,7 @@ public class UIBehaviourFix : MonoBehaviour
                 }
             }
 
-            if (dragging != null && Input.GetMouseButton(0))
+            if (dragging != null && ms.leftButton.isPressed)
             {
                 var parent = dragging.parent as RectTransform;
                 var canvas = dragging.GetComponentInParent<Canvas>();
@@ -416,7 +421,7 @@ public class UIBehaviourFix : MonoBehaviour
                 }
             }
 
-            if (Input.GetMouseButtonUp(0))
+            if (ms.leftButton.wasReleasedThisFrame)
             {
                 if (dragging != null) SaveConfig();
                 dragging = null;
