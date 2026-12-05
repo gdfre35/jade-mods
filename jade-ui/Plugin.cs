@@ -428,23 +428,14 @@ public class UIBehaviourFix : MonoBehaviour
             Vector2 mouse = ms.position.ReadValue();
             if (ms.leftButton.wasPressedThisFrame)
             {
-                int hits = 0;
-                try {
-                    var allDbg = GameObject.FindObjectsOfType<GameObject>();
-                    foreach (var go in allDbg)
-                    {
-                        if (go == null) continue;
-                        var rt = go.GetComponent<RectTransform>();
-                        if (rt == null) continue;
-                        var canvas = go.GetComponentInParent<Canvas>();
-                        if (canvas == null || IsWorld(canvas)) continue;
-                        Camera camDbg = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-                        if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, camDbg)) hits++;
-                    }
-                } catch { }
-                Plugin.LogSrc.LogInfo("Edit click mouse=" + mouse.x + "," + mouse.y + " hits=" + hits);
-                // encontra alvo sob o mouse
+                // encontra o menor/alvo mais específico sob o mouse
                 var all = GameObject.FindObjectsOfType<GameObject>();
+                RectTransform bestRt = null;
+                string bestKind = null;
+                string bestName = null;
+                float bestArea = float.MaxValue;
+                int bestDepth = -1;
+                int hits = 0;
                 foreach (var go in all)
                 {
                     if (go == null) continue;
@@ -452,24 +443,43 @@ public class UIBehaviourFix : MonoBehaviour
                     if (rt == null) continue;
                     var canvas = go.GetComponentInParent<Canvas>();
                     if (canvas == null || IsWorld(canvas)) continue;
+                    Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                    if (!RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam)) continue;
+                    hits++;
                     string nm = go.name ?? "";
                     string kind = KindFor(N(nm), false, N(go.transform.root != null ? go.transform.root.name : ""));
-                    // em modo edição, permite mover qualquer UI de tela
                     if (kind == null) kind = "generic";
-                    Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-                    if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam))
+
+                    // prefere elementos menores e mais profundos (filho) para não mover o painel inteiro
+                    float area = Mathf.Abs(rt.rect.width * rt.rect.height);
+                    int depth = 0; var t = rt.transform; while (t != null) { depth++; t = t.parent; }
+                    if (area <= 0) area = 999999f;
+
+                    bool better = false;
+                    if (bestRt == null) better = true;
+                    else if (depth > bestDepth) better = true;
+                    else if (depth == bestDepth && area < bestArea) better = true;
+                    if (better)
                     {
-                        var parentRt = rt.parent as RectTransform;
-                        if (parentRt == null) continue;
-                        dragging = rt;
-                        draggingKind = kind;
-                        draggingName = nm;
+                        bestRt = rt; bestKind = kind; bestName = nm; bestArea = area; bestDepth = depth;
+                    }
+                }
+                Plugin.LogSrc.LogInfo("Edit click mouse=" + mouse.x + "," + mouse.y + " hits=" + hits);
+                if (bestRt != null)
+                {
+                    var parentRt = bestRt.parent as RectTransform;
+                    if (parentRt != null)
+                    {
+                        var canvas = bestRt.GetComponentInParent<Canvas>();
+                        Camera cam = (canvas != null && canvas.renderMode == RenderMode.ScreenSpaceOverlay) ? null : (canvas != null ? canvas.worldCamera : null);
+                        dragging = bestRt;
+                        draggingKind = bestKind;
+                        draggingName = bestName;
                         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRt, mouse, cam, out var local))
-                            dragOffset = rt.anchoredPosition - local;
+                            dragOffset = bestRt.anchoredPosition - local;
                         else
                             dragOffset = Vector2.zero;
-                        Plugin.LogSrc.LogInfo("Drag start: " + nm + " kind=" + kind);
-                        break;
+                        Plugin.LogSrc.LogInfo("Drag start: " + bestName + " kind=" + bestKind + " depth=" + bestDepth + " area=" + bestArea);
                     }
                 }
             }
