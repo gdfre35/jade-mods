@@ -25,10 +25,24 @@ public class Plugin : BasePlugin
     }
 }
 
+public class UIConfig
+{
+    public float healthX = 10f;
+    public float healthY = -10f;
+    public float focusX = 10f;
+    public float focusY = -38f;
+    public float mapX = -20f;
+    public float mapY = -20f;
+    public bool hideOverheadHealth = true;
+}
+
 public class UIBehaviourFix : MonoBehaviour
 {
     private float nextScan = 0f;
     private HashSet<int> seen = new HashSet<int>();
+    private UIConfig cfg = new UIConfig();
+    private float nextConfigReload = 0f;
+    private string configPath = "";
 
     private static string N(string s) => (s ?? "").ToLowerInvariant();
     private static bool IsWorld(Canvas c) => c != null && c.renderMode == RenderMode.WorldSpace;
@@ -37,6 +51,83 @@ public class UIBehaviourFix : MonoBehaviour
     {
         foreach (var p in parts) if (ln.Contains(p)) return true;
         return false;
+    }
+
+    private static float ParseFloat(string s, float defVal)
+    {
+        try { return float.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture); }
+        catch { return defVal; }
+    }
+    private static bool ParseBool(string s, bool defVal)
+    {
+        s = (s ?? "").Trim().ToLowerInvariant();
+        if (s == "true" || s == "1" || s == "yes") return true;
+        if (s == "false" || s == "0" || s == "no") return false;
+        return defVal;
+    }
+    private static string GetJsonValue(string json, string key)
+    {
+        // parser simples para "key": value
+        string pat = "\"" + key + "\"";
+        int i = json.IndexOf(pat, StringComparison.OrdinalIgnoreCase);
+        if (i < 0) return null;
+        i = json.IndexOf(':', i);
+        if (i < 0) return null;
+        i++;
+        while (i < json.Length && char.IsWhiteSpace(json[i])) i++;
+        if (i >= json.Length) return null;
+        int j = i;
+        bool inStr = false;
+        if (json[i] == '"') { inStr = true; j = i + 1; while (j < json.Length && json[j] != '"') j++; return json.Substring(i+1, j - (i+1)); }
+        while (j < json.Length && json[j] != ',' && json[j] != '}' && json[j] != '\n' && json[j] != '\r') j++;
+        return json.Substring(i, j - i).Trim();
+    }
+
+    private void EnsureConfig()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(configPath))
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string cfgDir = System.IO.Path.Combine(baseDir, "BepInEx", "config");
+                System.IO.Directory.CreateDirectory(cfgDir);
+                configPath = System.IO.Path.Combine(cfgDir, "JadeUI.json");
+            }
+            if (!System.IO.File.Exists(configPath))
+            {
+                SaveConfig();
+                Plugin.LogSrc.LogInfo("Config criada: " + configPath);
+                return;
+            }
+            string json = System.IO.File.ReadAllText(configPath);
+            var v = GetJsonValue(json, "healthX"); if (v != null) cfg.healthX = ParseFloat(v, cfg.healthX);
+            v = GetJsonValue(json, "healthY"); if (v != null) cfg.healthY = ParseFloat(v, cfg.healthY);
+            v = GetJsonValue(json, "focusX"); if (v != null) cfg.focusX = ParseFloat(v, cfg.focusX);
+            v = GetJsonValue(json, "focusY"); if (v != null) cfg.focusY = ParseFloat(v, cfg.focusY);
+            v = GetJsonValue(json, "mapX"); if (v != null) cfg.mapX = ParseFloat(v, cfg.mapX);
+            v = GetJsonValue(json, "mapY"); if (v != null) cfg.mapY = ParseFloat(v, cfg.mapY);
+            v = GetJsonValue(json, "hideOverheadHealth"); if (v != null) cfg.hideOverheadHealth = ParseBool(v, cfg.hideOverheadHealth);
+        }
+        catch (Exception e) { Plugin.LogSrc.LogWarning("Config: " + e.Message); }
+    }
+
+    private void SaveConfig()
+    {
+        try
+        {
+            string json = "{\n" +
+                "  \"healthX\": " + cfg.healthX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"healthY\": " + cfg.healthY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"focusX\": " + cfg.focusX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"focusY\": " + cfg.focusY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"mapX\": " + cfg.mapX.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"mapY\": " + cfg.mapY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\n" +
+                "  \"hideOverheadHealth\": " + (cfg.hideOverheadHealth ? "true" : "false") + "\n" +
+                "}\n";
+            System.IO.File.WriteAllText(configPath, json);
+        }
+        catch (Exception e) { Plugin.LogSrc.LogWarning("SaveConfig: " + e.Message); }
     }
 
     private void Scan()
@@ -96,7 +187,10 @@ public class UIBehaviourFix : MonoBehaviour
                 if (!overheadHp && NameHas(ln, "health", "hp", "life", "vida") && world) overheadHp = true;
                 if (overheadHp && (world || rootName.Contains("nameplate") || rootName.Contains("overhead") || NameHas(ln, "nameplate", "overhead")))
                 {
-                    if (go.activeSelf) { go.SetActive(false); Plugin.LogSrc.LogInfo("Ocultado overhead HP: " + name + " root=" + rootName); }
+                    if (cfg.hideOverheadHealth)
+                    {
+                        if (go.activeSelf) { go.SetActive(false); Plugin.LogSrc.LogInfo("Ocultado overhead HP: " + name + " root=" + rootName); }
+                    }
                     continue;
                 }
 
@@ -113,7 +207,7 @@ public class UIBehaviourFix : MonoBehaviour
                             rtMap.anchorMin = new Vector2(1f, 1f);
                             rtMap.anchorMax = new Vector2(1f, 1f);
                             rtMap.pivot = new Vector2(1f, 1f);
-                            rtMap.anchoredPosition = new Vector2(-20f, -20f);
+                            rtMap.anchoredPosition = new Vector2(cfg.mapX, cfg.mapY);
                         }
                     }
                 }
@@ -135,8 +229,9 @@ public class UIBehaviourFix : MonoBehaviour
                 rt.anchorMin = new Vector2(0f, 1f);
                 rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 1f);
-                float y = isHealth ? -10f : -38f;
-                rt.anchoredPosition = new Vector2(10f, y);
+                float x = isHealth ? cfg.healthX : cfg.focusX;
+                float y = isHealth ? cfg.healthY : cfg.focusY;
+                rt.anchoredPosition = new Vector2(x, y);
             }
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Apply: " + e.Message); }
@@ -144,6 +239,11 @@ public class UIBehaviourFix : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (Time.time >= nextConfigReload)
+        {
+            nextConfigReload = Time.time + 2f;
+            EnsureConfig();
+        }
         if (Time.time < nextScan) return;
         nextScan = Time.time + 3f;
         Scan();

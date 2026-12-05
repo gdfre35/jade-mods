@@ -19,6 +19,27 @@ dotnet build -c Release -p:JadeGameDir="C:\caminho\do\jogo"
 
 Copie `bin/Release/net6.0/JadeUI.dll` para `BepInEx/plugins/`.
 
+## Config (posição das barras)
+
+O plugin cria/usa `BepInEx/config/JadeUI.json` (recarrega a cada 2s, sem reiniciar):
+
+```json
+{
+  "healthX": 10,
+  "healthY": -10,
+  "focusX": 10,
+  "focusY": -38,
+  "mapX": -20,
+  "mapY": -20,
+  "hideOverheadHealth": true
+}
+```
+
+- `healthX/healthY`: posição da barra de vida (canto superior esquerdo).
+- `focusX/focusY`: posição da barra de foco (canto superior esquerdo).
+- `mapX/mapY`: posição do mapa grande (M) (canto superior direito).
+- `hideOverheadHealth`: oculta barra de vida sobre o player.
+
 ## Nota
 
 Os nomes dos objetos de UI variam por versão do jogo. O plugin faz scan e aplica heurísticas (health/focus/map/nameplate). Se algum elemento não for pego, veja o log `BepInEx/LogOutput.log` (linhas `UI-CAND`) e ajuste os nomes.
