@@ -353,18 +353,64 @@ public class UIBehaviourFix : MonoBehaviour
         catch (Exception e) { Plugin.LogSrc.LogWarning("Apply: " + e.Message); }
     }
 
+    private bool prevF2 = false;
+    private float nextEditCheck = 0f;
+
+    private bool F2Pressed()
+    {
+        try {
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                bool down = kb.f2Key.isPressed;
+                bool pressed = down && !prevF2;
+                prevF2 = down;
+                if (pressed) return true;
+            }
+        } catch { }
+        return false;
+    }
+
+    private void CheckEditToggleFile()
+    {
+        try {
+            EnsureConfigPath();
+            string flag = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.editmode");
+            bool want = System.IO.File.Exists(flag);
+            if (want != editMode)
+            {
+                editMode = want;
+                dragging = null; draggingKind = ""; draggingName = "";
+                if (!editMode) { SaveConfig(); Plugin.LogSrc.LogInfo("Modo edição UI: OFF (posições salvas)"); }
+                else { Plugin.LogSrc.LogInfo("Modo edição UI: ON (arraste com mouse, remova JadeUI.editmode para salvar)"); }
+            }
+        } catch { }
+    }
+
     private void HandleEditMode()
     {
         try
         {
-            var kb = Keyboard.current;
+            if (Time.time >= nextEditCheck)
+            {
+                nextEditCheck = Time.time + 0.5f;
+                CheckEditToggleFile();
+            }
+
             var ms = Mouse.current;
-            if (kb != null && kb.f2Key.wasPressedThisFrame)
+            if (F2Pressed())
             {
                 editMode = !editMode;
                 dragging = null;
                 draggingKind = "";
                 draggingName = "";
+                // sincroniza arquivo flag
+                try {
+                    EnsureConfigPath();
+                    string flag = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(configPath), "JadeUI.editmode");
+                    if (editMode) System.IO.File.WriteAllText(flag, "on");
+                    else if (System.IO.File.Exists(flag)) System.IO.File.Delete(flag);
+                } catch { }
                 if (!editMode)
                 {
                     SaveConfig();
