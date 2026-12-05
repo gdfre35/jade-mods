@@ -428,6 +428,21 @@ public class UIBehaviourFix : MonoBehaviour
             Vector2 mouse = ms.position.ReadValue();
             if (ms.leftButton.wasPressedThisFrame)
             {
+                int hits = 0;
+                try {
+                    var allDbg = GameObject.FindObjectsOfType<GameObject>();
+                    foreach (var go in allDbg)
+                    {
+                        if (go == null) continue;
+                        var rt = go.GetComponent<RectTransform>();
+                        if (rt == null) continue;
+                        var canvas = go.GetComponentInParent<Canvas>();
+                        if (canvas == null || IsWorld(canvas)) continue;
+                        Camera camDbg = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                        if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, camDbg)) hits++;
+                    }
+                } catch { }
+                Plugin.LogSrc.LogInfo("Edit click mouse=" + mouse.x + "," + mouse.y + " hits=" + hits);
                 // encontra alvo sob o mouse
                 var all = GameObject.FindObjectsOfType<GameObject>();
                 foreach (var go in all)
@@ -444,11 +459,16 @@ public class UIBehaviourFix : MonoBehaviour
                     Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
                     if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam))
                     {
+                        var parentRt = rt.parent as RectTransform;
+                        if (parentRt == null) continue;
                         dragging = rt;
                         draggingKind = kind;
                         draggingName = nm;
-                        RectTransformUtility.ScreenPointToLocalPointInRectangle(rt.parent as RectTransform, mouse, cam, out var local);
-                        dragOffset = rt.anchoredPosition - local;
+                        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRt, mouse, cam, out var local))
+                            dragOffset = rt.anchoredPosition - local;
+                        else
+                            dragOffset = Vector2.zero;
+                        Plugin.LogSrc.LogInfo("Drag start: " + nm + " kind=" + kind);
                         break;
                     }
                 }
@@ -457,13 +477,17 @@ public class UIBehaviourFix : MonoBehaviour
             if (dragging != null && ms.leftButton.isPressed)
             {
                 var parent = dragging.parent as RectTransform;
-                var canvas = dragging.GetComponentInParent<Canvas>();
-                Camera cam = (canvas != null && canvas.renderMode == RenderMode.ScreenSpaceOverlay) ? null : (canvas != null ? canvas.worldCamera : null);
-                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, mouse, cam, out var local))
+                if (parent == null) { dragging = null; draggingKind = ""; draggingName = ""; }
+                else
                 {
-                    Vector2 newPos = local + dragOffset;
-                    dragging.anchoredPosition = newPos;
-                    SetPosFor(draggingKind, draggingName, newPos);
+                    var canvas = dragging.GetComponentInParent<Canvas>();
+                    Camera cam = (canvas != null && canvas.renderMode == RenderMode.ScreenSpaceOverlay) ? null : (canvas != null ? canvas.worldCamera : null);
+                    if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, mouse, cam, out var local))
+                    {
+                        Vector2 newPos = local + dragOffset;
+                        dragging.anchoredPosition = newPos;
+                        SetPosFor(draggingKind, draggingName, newPos);
+                    }
                 }
             }
 
