@@ -56,6 +56,9 @@ public class UIBehaviourFix : MonoBehaviour
     private Vector2 dragOffset;
     private Dictionary<string, Vector2> customPos = new Dictionary<string, Vector2>();
 
+    class Target { public RectTransform rt; public string kind; public string name; public int id; }
+    private List<Target> targets = new List<Target>();
+
     private static string N(string s) => (s ?? "").ToLowerInvariant();
     private static bool IsWorld(Canvas c) => c != null && c.renderMode == RenderMode.WorldSpace;
 
@@ -195,29 +198,46 @@ public class UIBehaviourFix : MonoBehaviour
         {
             var all = GameObject.FindObjectsOfType<GameObject>();
             int n = 0;
+            var newTargets = new List<Target>();
             foreach (var go in all)
             {
                 if (go == null) continue;
                 var name = go.name ?? "";
                 var ln = N(name);
-                bool hud = NameHas(ln, "health", "focus", "stamina", "mana", "energy", "vida", "foco", "hp", "mp");
-                bool nameplate = NameHas(ln, "nameplate", "overhead");
-                bool map = ln.Contains("map");
-                if (!hud && !nameplate && !map) continue;
+
+                var canvas = go.GetComponentInParent<Canvas>();
+                bool world = IsWorld(canvas);
+                var rootName = N(go.transform.root != null ? go.transform.root.name : "");
+
+                // esconde overhead hp (uma vez por scan)
+                bool overheadHp = (NameHas(ln, "health", "hp", "life", "vida"))
+                    && (NameHas(ln, "bar", "fill", "slider", "bg", "background", "frame") || NameHas(ln, "nameplate", "overhead"));
+                if (!overheadHp && NameHas(ln, "nameplate", "overhead") && NameHas(ln, "health", "hp", "life", "vida"))
+                    overheadHp = true;
+                if (!overheadHp && NameHas(ln, "health", "hp", "life", "vida") && world) overheadHp = true;
+                if (overheadHp && (world || rootName.Contains("nameplate") || rootName.Contains("overhead") || NameHas(ln, "nameplate", "overhead")))
+                {
+                    if (cfg.hideOverheadHealth && go.activeSelf) { go.SetActive(false); Plugin.LogSrc.LogInfo("Ocultado overhead HP: " + name + " root=" + rootName); }
+                    continue;
+                }
+
+                string kind = KindFor(ln, world, rootName);
+                if (kind == null) continue;
+                var rt = go.GetComponent<RectTransform>();
+                if (rt == null || canvas == null) continue;
+                if (kind == "generic" && !customPos.ContainsKey(name)) continue;
+
+                newTargets.Add(new Target { rt = rt, kind = kind, name = name, id = go.GetInstanceID() });
+
                 int id = go.GetInstanceID();
                 if (seen.Contains(id)) continue;
                 seen.Add(id);
-
-                var rt = go.GetComponent<RectTransform>();
-                string root = go.transform.root != null ? go.transform.root.name : "(null)";
-                string parent = go.transform.parent != null ? go.transform.parent.name : "(null)";
-                string extra = "";
-                if (rt != null) extra = $" anchorMin={rt.anchorMin} anchorMax={rt.anchorMax} anchored={rt.anchoredPosition} size={rt.sizeDelta} pivot={rt.pivot}";
-                var canvas = go.GetComponentInParent<Canvas>();
+                string extra = $" anchorMin={rt.anchorMin} anchorMax={rt.anchorMax} anchored={rt.anchoredPosition} size={rt.sizeDelta} pivot={rt.pivot}";
                 string cinfo = canvas != null ? $" canvas={canvas.name} render={canvas.renderMode}" : " canvas=(none)";
-                Plugin.LogSrc.LogInfo($"UI-CAND name={name} root={root} parent={parent} active={go.activeInHierarchy}{extra}{cinfo}");
+                Plugin.LogSrc.LogInfo($"UI-CAND name={name} root={(go.transform.root!=null?go.transform.root.name:"(null)")} parent={(go.transform.parent!=null?go.transform.parent.name:"(null)")} active={go.activeInHierarchy}{extra}{cinfo}");
                 n++; if (n > 200) break;
             }
+            targets = newTargets;
             if (n > 0) Plugin.LogSrc.LogInfo("UI-CAND novos=" + n);
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Scan: " + e.Message); }
@@ -297,57 +317,27 @@ public class UIBehaviourFix : MonoBehaviour
     {
         try
         {
-            var all = GameObject.FindObjectsOfType<GameObject>();
-            foreach (var go in all)
+            for (int i = 0; i < targets.Count; i++)
             {
-                if (go == null) continue;
-                var name = go.name ?? "";
-                var ln = N(name);
-                var canvas = go.GetComponentInParent<Canvas>();
-                bool world = IsWorld(canvas);
-                var rootName = N(go.transform.root != null ? go.transform.root.name : "");
+                var t = targets[i];
+                if (t == null || t.rt == null) continue;
+                if (editMode && dragging == t.rt) continue;
 
-                // 1) remover barra de vida em cima do player (world-space / nameplate)
-                bool overheadHp = (NameHas(ln, "health", "hp", "life", "vida"))
-                    && (NameHas(ln, "bar", "fill", "slider", "bg", "background", "frame") || NameHas(ln, "nameplate", "overhead"));
-                if (!overheadHp && NameHas(ln, "nameplate", "overhead") && NameHas(ln, "health", "hp", "life", "vida"))
-                    overheadHp = true;
-                if (!overheadHp && NameHas(ln, "health", "hp", "life", "vida") && world) overheadHp = true;
-                if (overheadHp && (world || rootName.Contains("nameplate") || rootName.Contains("overhead") || NameHas(ln, "nameplate", "overhead")))
+                if (t.kind == "map")
                 {
-                    if (cfg.hideOverheadHealth)
-                    {
-                        if (go.activeSelf) { go.SetActive(false); Plugin.LogSrc.LogInfo("Ocultado overhead HP: " + name + " root=" + rootName); }
-                    }
-                    continue;
-                }
-
-                string kind = KindFor(ln, world, rootName);
-                if (kind == null) continue;
-                var rt = go.GetComponent<RectTransform>();
-                if (rt == null || canvas == null) continue;
-
-                // para generic, só aplica se já existe posição salva
-                if (kind == "generic" && !customPos.ContainsKey(name)) continue;
-
-                if (kind == "map")
-                {
-                    rt.anchorMin = new Vector2(1f, 1f);
-                    rt.anchorMax = new Vector2(1f, 1f);
-                    rt.pivot = new Vector2(1f, 1f);
+                    t.rt.anchorMin = new Vector2(1f, 1f);
+                    t.rt.anchorMax = new Vector2(1f, 1f);
+                    t.rt.pivot = new Vector2(1f, 1f);
                 }
                 else
                 {
-                    rt.anchorMin = new Vector2(0f, 1f);
-                    rt.anchorMax = new Vector2(0f, 1f);
-                    rt.pivot = new Vector2(0f, 1f);
+                    t.rt.anchorMin = new Vector2(0f, 1f);
+                    t.rt.anchorMax = new Vector2(0f, 1f);
+                    t.rt.pivot = new Vector2(0f, 1f);
                 }
 
-                if (!editMode || dragging != rt)
-                {
-                    Vector2 p = PosFor(kind, name);
-                    if (!float.IsNaN(p.x)) rt.anchoredPosition = p;
-                }
+                Vector2 p = PosFor(t.kind, t.name);
+                if (!float.IsNaN(p.x)) t.rt.anchoredPosition = p;
             }
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Apply: " + e.Message); }
@@ -457,7 +447,7 @@ public class UIBehaviourFix : MonoBehaviour
                     string chosenName = nm;
                     var walk = rt;
                     int up = 0;
-                    while (walk != null && up < 6)
+                    while (walk != null && up < 8)
                     {
                         string wname = walk.gameObject.name ?? "";
                         string wln = N(wname);
@@ -466,14 +456,28 @@ public class UIBehaviourFix : MonoBehaviour
                         {
                             chosen = walk; chosenKind = wk; chosenName = wname; break;
                         }
+                        // se clicou em parte interna, sobe até achar um container/botão/slot
+                        bool isInternal = wln.Contains("fill") || wln.Contains("background") || wln.Contains("bg") || wln.Contains("shadow") || wln.Contains("text") || wln.Contains("value") || wln.Contains("label") || wln.Contains("icon") || wln.Contains("image") || wln.Contains("img") || wln.Contains("amount") || wln.Contains("number");
+                        bool looksContainer = wln.Contains("button") || wln.Contains("btn") || wln.Contains("slot") || wln.Contains("item") || wln.Contains("potion") || wln.Contains("attack") || wln.Contains("skill") || wln.Contains("menu") || wln.Contains("bar") || wln.Contains("container") || wln.Contains("group") || wln.Contains("panel");
+                        if (isInternal)
+                        {
+                            walk = walk.parent as RectTransform; up++; continue;
+                        }
+                        if (looksContainer)
+                        {
+                            chosen = walk; chosenKind = wk ?? "generic"; chosenName = wname; break;
+                        }
                         walk = walk.parent as RectTransform;
                         up++;
                     }
                     if (chosenKind == null) chosenKind = "generic";
 
-                    // ignora peças internas óbvias quando há container melhor
-                    bool internalPiece = (ln.Contains("fill") || ln.Contains("background") || ln.Contains("bg") || ln.Contains("shadow") || ln.Contains("text") || ln.Contains("value") || ln.Contains("label") || ln.Contains("icon") || ln.Contains("image")) && (chosenKind != "generic" || chosen != rt);
-                    // mas se usuário clicou num ícone/botão de menu isolado, permitir (generic)
+                    bool internalPiece = (ln.Contains("fill") || ln.Contains("background") || ln.Contains("bg") || ln.Contains("shadow") || ln.Contains("text") || ln.Contains("value") || ln.Contains("label") || ln.Contains("icon") || ln.Contains("image") || ln.Contains("img") || ln.Contains("amount") || ln.Contains("number"));
+                    if (internalPiece && chosen == rt)
+                    {
+                        var p = rt.parent as RectTransform;
+                        if (p != null) { chosen = p; chosenName = p.gameObject.name ?? nm; chosenKind = KindFor(N(chosenName), false, N(p.root != null ? p.root.name : "")) ?? "generic"; }
+                    }
 
                     float area = Mathf.Abs(chosen.rect.width * chosen.rect.height);
                     if (area <= 0) area = 999999f;
