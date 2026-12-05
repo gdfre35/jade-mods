@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "a/KBaz7NeYc=",
+  "success": true,
+  "projectFilePath": "/tmp/opencode/jade-mods/jade-ui/JadeUI.csproj",
+  "expectedPackageFiles": [
+    "/home/pc/.nuget/packages/microsoft.netcore.app.ref/6.0.36/microsoft.netcore.app.ref.6.0.36.nupkg.sha512",
+    "/home/pc/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.36/microsoft.aspnetcore.app.ref.6.0.36.nupkg.sha512"
+  ],
+  "logs": []
+}

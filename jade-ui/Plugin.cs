@@ -135,8 +135,8 @@ public class UIBehaviourFix : MonoBehaviour
                 rt.anchorMin = new Vector2(0f, 1f);
                 rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 1f);
-                float y = isHealth ? -20f : -52f;
-                rt.anchoredPosition = new Vector2(20f, y);
+                float y = isHealth ? -10f : -38f;
+                rt.anchoredPosition = new Vector2(10f, y);
             }
         }
         catch (Exception e) { Plugin.LogSrc.LogWarning("Apply: " + e.Message); }

@@ -1,0 +1,13 @@
+/tmp/opencode/jadeui-build/JadeUI.deps.json
+/tmp/opencode/jadeui-build/JadeUI.dll
+/tmp/opencode/jadeui-build/JadeUI.pdb
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.csproj.AssemblyReference.cache
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.GeneratedMSBuildEditorConfig.editorconfig
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.AssemblyInfoInputs.cache
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.AssemblyInfo.cs
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.csproj.CoreCompileInputs.cache
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.sourcelink.json
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.dll
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/refint/JadeUI.dll
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/JadeUI.pdb
+/tmp/opencode/jade-mods/jade-ui/obj/Release/net6.0/ref/JadeUI.dll
