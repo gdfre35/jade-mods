@@ -428,12 +428,12 @@ public class UIBehaviourFix : MonoBehaviour
             Vector2 mouse = ms.position.ReadValue();
             if (ms.leftButton.wasPressedThisFrame)
             {
-                // encontra o menor/alvo mais específico sob o mouse
+                // coleta hits e escolhe o melhor CONTAINER (não pedaço solto, não painel gigante)
                 var all = GameObject.FindObjectsOfType<GameObject>();
                 RectTransform bestRt = null;
                 string bestKind = null;
                 string bestName = null;
-                float bestArea = float.MaxValue;
+                float bestScore = float.MaxValue;
                 int bestDepth = -1;
                 int hits = 0;
                 foreach (var go in all)
@@ -446,22 +446,47 @@ public class UIBehaviourFix : MonoBehaviour
                     Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
                     if (!RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam)) continue;
                     hits++;
+
                     string nm = go.name ?? "";
-                    string kind = KindFor(N(nm), false, N(go.transform.root != null ? go.transform.root.name : ""));
-                    if (kind == null) kind = "generic";
+                    string ln = N(nm);
+                    string kind = KindFor(ln, false, N(go.transform.root != null ? go.transform.root.name : ""));
 
-                    // prefere elementos menores e mais profundos (filho) para não mover o painel inteiro
-                    float area = Mathf.Abs(rt.rect.width * rt.rect.height);
-                    int depth = 0; var t = rt.transform; while (t != null) { depth++; t = t.parent; }
-                    if (area <= 0) area = 999999f;
-
-                    bool better = false;
-                    if (bestRt == null) better = true;
-                    else if (depth > bestDepth) better = true;
-                    else if (depth == bestDepth && area < bestArea) better = true;
-                    if (better)
+                    // sobe para achar container nomeado/tipo conhecido (evita mover só sombra/texto/fill)
+                    RectTransform chosen = rt;
+                    string chosenKind = kind;
+                    string chosenName = nm;
+                    var walk = rt;
+                    int up = 0;
+                    while (walk != null && up < 6)
                     {
-                        bestRt = rt; bestKind = kind; bestName = nm; bestArea = area; bestDepth = depth;
+                        string wname = walk.gameObject.name ?? "";
+                        string wln = N(wname);
+                        string wk = KindFor(wln, false, N(walk.root != null ? walk.root.name : ""));
+                        if (wk != null && wk != "generic")
+                        {
+                            chosen = walk; chosenKind = wk; chosenName = wname; break;
+                        }
+                        walk = walk.parent as RectTransform;
+                        up++;
+                    }
+                    if (chosenKind == null) chosenKind = "generic";
+
+                    // ignora peças internas óbvias quando há container melhor
+                    bool internalPiece = (ln.Contains("fill") || ln.Contains("background") || ln.Contains("bg") || ln.Contains("shadow") || ln.Contains("text") || ln.Contains("value") || ln.Contains("label") || ln.Contains("icon") || ln.Contains("image")) && (chosenKind != "generic" || chosen != rt);
+                    // mas se usuário clicou num ícone/botão de menu isolado, permitir (generic)
+
+                    float area = Mathf.Abs(chosen.rect.width * chosen.rect.height);
+                    if (area <= 0) area = 999999f;
+                    int depth = 0; var tt = chosen.transform; while (tt != null) { depth++; tt = tt.parent; }
+                    // score: prefere kind conhecido; depois containers de tamanho médio; evita muito grande
+                    float score = area;
+                    if (chosenKind == "generic") score += 50000f;
+                    if (area > 600000f) score += area; // penaliza painéis enormes
+                    if (internalPiece && chosen == rt) score += 100000f;
+
+                    if (bestRt == null || score < bestScore || (Math.Abs(score - bestScore) < 1f && depth > bestDepth))
+                    {
+                        bestRt = chosen; bestKind = chosenKind; bestName = chosenName; bestScore = score; bestDepth = depth;
                     }
                 }
                 Plugin.LogSrc.LogInfo("Edit click mouse=" + mouse.x + "," + mouse.y + " hits=" + hits);
@@ -479,7 +504,7 @@ public class UIBehaviourFix : MonoBehaviour
                             dragOffset = bestRt.anchoredPosition - local;
                         else
                             dragOffset = Vector2.zero;
-                        Plugin.LogSrc.LogInfo("Drag start: " + bestName + " kind=" + bestKind + " depth=" + bestDepth + " area=" + bestArea);
+                        Plugin.LogSrc.LogInfo("Drag start: " + bestName + " kind=" + bestKind + " score=" + bestScore);
                     }
                 }
             }
