@@ -1,4 +1,0 @@
-gang|ballas1,ballas2,ballas3,fam1,fam2,fam3,lsv1,lsv2,lsv3,dnb1,dnb2,dnb3,maffa,maffb,mafboss,bikera,bikerb,bikdrug,hmydrug,bmydrug,sfr1,sfr2,sfr3,vla1,vla2,vla3,triada,triadb,triboss,vmaff1,vmaff2,vmaff3,vmaff4,ryder,ryder3,smoke,sweet,cesar,tbone,jizzy,wuzimu,suzie,torino,ogloc,hern,forelli
-npc|male01,bmobar,bmybar,bmybu,bmycon,bmydj,bmymoun,bmyri,bmytatt,bmosec,hmogar,hmycm,hmycr,omokung,laemt1,lafd1,lapd1,cesar,ogloc,dwayne
-dummy|vbmybox,vwmybox
-neell|bfybe
