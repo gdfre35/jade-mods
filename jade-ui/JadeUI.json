@@ -1,0 +1,11 @@
+{
+  "healthX": 10,
+  "healthY": -10,
+  "focusX": 10,
+  "focusY": -38,
+  "buffX": 10,
+  "buffY": -70,
+  "mapX": -20,
+  "mapY": -20,
+  "hideOverheadHealth": true
+}
