@@ -1,0 +1,5 @@
+# aparencia local do player (Project Jade)
+enabled=1
+body_color_id=-1
+cape_style=0
+apply_ms=250
