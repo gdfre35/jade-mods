@@ -1,9 +1,5 @@
 # Jade Model v2 — troca de modelos de player e mobs
 
-Ferramenta **independente** do mod de som e do bot. Não usa arquivos, detector
-nem configurações dos outros programas. Uso restrito a **single-player/servidor
-privado**; nada é enviado a servidores externos.
-
 ## Como ela funciona
 
 A v2 usa a **abordagem estática**: com o jogo fechado, ela edita os arquivos
