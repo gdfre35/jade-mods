@@ -1,6 +1,6 @@
 # Jade FPS
 
-Contador de FPS sempre ativo para **Project Jade** (Linux/X11), separado da seta.
+Contador de FPS sempre ativo para **Project Jade** (Linux/X11)
 
 ## O que faz
 
